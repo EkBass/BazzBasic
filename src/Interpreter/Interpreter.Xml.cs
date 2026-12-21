@@ -74,20 +74,20 @@ public partial class Interpreter
     }
 
     // XML text -> array, returns element count (same count rule as JSON: one per stored value)
-    private int FlattenXml(string xml, string arrayName)
+    private int FlattenXml(string xml, int arraySlot)
     {
         var root = ParseXmlDocument(xml).Root
             ?? throw new XmlException("document has no root element");
-        return FlattenXmlElement(root, XmlElementName(root), arrayName);
+        return FlattenXmlElement(root, XmlElementName(root), arraySlot);
     }
 
-    private int FlattenXmlElement(XElement el, string key, string arrayName)
+    private int FlattenXmlElement(XElement el, string key, int arraySlot)
     {
         int count = 0;
 
         foreach (var a in el.Attributes())
         {
-            _variables.SetArrayElement(arrayName, $"{key},@{XmlAttributeName(a)}", Value.FromString(a.Value));
+            _variables.SetArrayElement(arraySlot, $"{key},@{XmlAttributeName(a)}", Value.FromString(a.Value));
             count++;
         }
 
@@ -97,13 +97,13 @@ public partial class Interpreter
 
         if (!hasChildren && !el.HasAttributes)
         {
-            _variables.SetArrayElement(arrayName, key, Value.FromString(text));
+            _variables.SetArrayElement(arraySlot, key, Value.FromString(text));
             return count + 1;
         }
 
         if (text.Length > 0)
         {
-            _variables.SetArrayElement(arrayName, $"{key},#text", Value.FromString(text));
+            _variables.SetArrayElement(arraySlot, $"{key},#text", Value.FromString(text));
             count++;
         }
 
@@ -115,7 +115,7 @@ public partial class Interpreter
             string name = XmlElementName(child);
             seen.TryGetValue(name, out int i);
             seen[name] = i + 1;
-            count += FlattenXmlElement(child, $"{key},{name},{i}", arrayName);
+            count += FlattenXmlElement(child, $"{key},{name},{i}", arraySlot);
         }
         return count;
     }
@@ -257,14 +257,14 @@ public partial class Interpreter
         _pos++;
         Require(TokenType.TOK_LPAREN, "Expected '(' after ASXML");
 
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_RPAREN, "Expected ')' after ASXML argument");
 
-        var elements = _variables.GetAllArrayElements(arrayName);
+        var elements = _variables.GetAllArrayElements(arraySlot);
         if (elements == null)
         {
-            Error($"Array not declared: {arrayName}");
+            Error($"Array not declared: {_variables.ArrayName(arraySlot)}");
             return Value.FromString("");
         }
 
@@ -283,7 +283,7 @@ public partial class Interpreter
     private void ExecuteLoadXml()
     {
         _pos++;
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_COMMA, "Expected ',' in LOADXML arr$, path$");
         string path = EvaluateExpression().AsString();
@@ -291,9 +291,9 @@ public partial class Interpreter
         try
         {
             string xml = System.IO.File.ReadAllText(_fileManager.ResolvePath(path));
-            if (!_variables.ArrayExists(arrayName))
-                _variables.DeclareArray(arrayName);
-            FlattenXml(xml, arrayName);
+            if (!_variables.ArrayExists(arraySlot))
+                _variables.DeclareArray(arraySlot);
+            FlattenXml(xml, arraySlot);
         }
         catch (Exception ex)
         {
@@ -305,15 +305,15 @@ public partial class Interpreter
     private void ExecuteSaveXml()
     {
         _pos++;
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_COMMA, "Expected ',' in SAVEXML arr$, path$");
         string path = EvaluateExpression().AsString();
 
-        var elements = _variables.GetAllArrayElements(arrayName);
+        var elements = _variables.GetAllArrayElements(arraySlot);
         if (elements == null)
         {
-            Error($"Array not declared: {arrayName}");
+            Error($"Array not declared: {_variables.ArrayName(arraySlot)}");
             return;
         }
 

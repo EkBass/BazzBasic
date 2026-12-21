@@ -228,3 +228,78 @@ The reservation must match the port and host exactly. After that, the program wo
 - The response is always `200 OK` with `text/plain` content type. If you need to return JSON, just put JSON text in the body — browsers can still parse it with `response.json()`. Custom status codes are not supported in this version.
 - `GET` requests give you the query string (e.g. `name=Krisu&age=50`), not the URL path. Routing by path is not supported in this version.
 - For outgoing HTTP calls (calling other servers), see `HTTPGET` and `HTTPPOST` above.
+
+## Named pipes (OPENPIPE / READPIPE / CLOSEPIPE)
+
+A named pipe is a mailbox for your program: other programs write text lines to it, and your BazzBasic program reads them one line at a time — without ever waiting. A typical use is controlling a running game or app from a command prompt.
+
+### Commands
+
+| Command | Description |
+|---------|-------------|
+| `OPENPIPE name$` | Create the pipe `\\.\pipe\<name$>` and start receiving in the background |
+| `READPIPE()` | Return the next queued line, or `""` when nothing is waiting. Never blocks |
+| `CLOSEPIPE` | Stop receiving and drop unread lines. Silent no-op when no pipe is open |
+
+### Behaviour
+
+- `OPENPIPE name$` creates `\\.\pipe\<name$>`. Leading and trailing spaces in the name are trimmed.
+- Give only the name, not a path: a name containing `\`, `/`, `:` or a control character is an error.
+- Only one pipe per program at a time.
+- Receiving runs in the background, so the program keeps running.
+- `READPIPE()` never blocks: it returns the next queued line, or `""` when nothing is queued. Empty lines are dropped, so `""` always means "no message".
+- Text is read as UTF-8; a byte order mark (BOM) is detected automatically (UTF-8 BOM, UTF-16).
+- `CLOSEPIPE` drops lines that were not read yet. Calling it when no pipe is open does nothing (no error).
+- Each line a sender writes becomes one message.
+- Several senders can write one after another.
+- Security: default Windows pipe security — only the same Windows user can write to the pipe.
+
+### Errors
+
+The program stops with `Error at line N: ...` and one of these messages:
+
+| Message |
+|---------|
+| `OPENPIPE: a pipe is already open. Call CLOSEPIPE first.` |
+| `OPENPIPE: pipe name cannot be empty.` |
+| `OPENPIPE: invalid pipe name "<name>". Give only the name, not a path.` |
+| `OPENPIPE: pipe name "<name>" is already in use by another program.` |
+| `READPIPE: no pipe open. Call OPENPIPE first.` |
+| `READPIPE: pipe stopped receiving: <reason>` (a background listener failed; reported once the queue is empty) |
+
+### Sending from outside
+
+```
+cmd:         echo hello>\\.\pipe\mygame
+PowerShell:  "hello" > \\.\pipe\mygame
+PowerShell:  "line A","line B" | Out-File \\.\pipe\mygame
+```
+
+- `Set-Content` and `Add-Content` do NOT work on named pipes — that is a PowerShell limitation, not a BazzBasic bug. Use `>` or `Out-File`.
+- **Note:** Tested with PowerShell 7 and cmd. Windows PowerShell 5.1 may not work reliably.
+- **Backslashes in BazzBasic strings:** one backslash at runtime is written `\\` in the source, so inside a `PRINT` or `SHELL` string the path is `\\\\.\\pipe\\mygame` and prints as `\\.\pipe\mygame`. In cmd or PowerShell (outside a BazzBasic string) write the path normally: `\\.\pipe\mygame`.
+- **cmd gotcha:** a message ending in a digit right before `>` is read as a stream redirect (`1>` = stdout, `2>` = stderr), so the line never reaches the pipe. End the message with a non-digit.
+
+### Example: non-blocking polling loop
+
+```vb
+[inits]
+    LET msg$     = ""
+    LET running$ = 1
+
+[main]
+    OPENPIPE "mygame"
+    PRINT "Send commands with:  echo hello>\\\\.\\pipe\\mygame"
+    WHILE running$
+        msg$ = READPIPE()
+        IF msg$ <> "" THEN
+            PRINT "Got: "; msg$
+            IF msg$ = "quit" THEN running$ = 0
+        END IF
+        SLEEP 10
+    WEND
+    CLOSEPIPE
+END
+```
+
+Send `hello` and then `quit` from another command prompt while the program runs. More examples: `Examples/Pipe/pipe_test.bas` (hand-sent lines, stops on "quit"), `Examples/Pipe/pipe_ping.bas` and `Examples/Pipe/pipe_pong.bas` (two BazzBasic programs talking over pipes). Start `pipe_pong.bas` first, then run `pipe_ping.bas` in a second terminal.

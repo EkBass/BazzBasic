@@ -417,6 +417,8 @@ public partial class Interpreter
                 return EvaluateAsXml();
             case TokenType.TOK_GETREQUEST:
                 return EvaluateGetRequest();
+            case TokenType.TOK_READPIPE:
+                return EvaluateReadPipe();
             case TokenType.TOK_BASE64ENCODE:
                 return EvaluateBase64Encode();
             case TokenType.TOK_BASE64DECODE:
@@ -469,44 +471,27 @@ public partial class Interpreter
         string varName = _tokens[_pos].StringValue ?? "";
         _pos++;
 
-        // new way to check for built-in constants.
-        // Before v. 1.7 this check was done in the variable lookup,
-        // each fucking time, which was not ideal.
-        if (tok.Type == TokenType.TOK_CONSTANT &&
-            _builtinConstants.TryGetValue(varName, out double constVal))
-                return Value.FromNumber(constVal);
-        
+        if (tok.Type == TokenType.TOK_CONSTANT)
+        {
+            if (_variables.TryGetConstant(tok.Slot, out Value constant))
+                return constant;
+            Error($"Undefined variable: {varName}");
+            return Value.Zero;
+        }
+
         // Check for array access
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_LPAREN)
         {
             _pos++;
             
-            var indices = new List<string>();
-            while (_pos < _tokens.Count && !_hasError && _tokens[_pos].Type != TokenType.TOK_RPAREN)
-            {
-                if (_tokens[_pos].Type == TokenType.TOK_COMMA)
-                {
-                    _pos++;
-                    continue;
-                }
-                Value idx = EvaluateExpression();
-                indices.Add(idx.AsString());
-                
-                if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
-                    _pos++;
-            }
-            Require(TokenType.TOK_RPAREN);
-            
-            // Special stuff: LEN(array$())
-            if (indices.Count == 0)
-            {
-                return Value.FromNumber(_variables.GetArrayLength(varName));
-            }
-            
-            string key = string.Join(",", indices);
+            string key = ReadArrayKey(out bool hasIndex);
+            if (_hasError) return Value.Zero;
+            if (!hasIndex)
+                return Value.FromNumber(_variables.GetArrayLength(tok.Slot));
+
             try
             {
-                return _variables.GetArrayElement(varName, key);
+                return _variables.GetArrayElement(tok.Slot, key);
             }
             catch (InvalidOperationException ex)
             {
@@ -515,16 +500,13 @@ public partial class Interpreter
             }
         }
         
-        // Get var
-        try
-        {
-            return _variables.GetVariable(varName);
-        }
-        catch (UndefinedVariableException)
+        if (_variables.TryGetVariable(tok.Slot, out Value scalar))
+            return scalar;
+        else
         {
             // A DIM'd array read without an index (PRINT nums$) is not an
             // undefined variable - say what is actually wrong.
-            if (_variables.ArrayExists(varName))
+            if (_variables.ArrayExists(tok.Slot))
                 Error($"{varName} is an array - use an element like {varName}(0), or the whole array as a JSON string with ASJSON({varName})");
             else
                 Error($"Undefined variable: {varName}");

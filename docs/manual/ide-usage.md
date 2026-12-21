@@ -31,6 +31,32 @@ With the release package nothing needs to be set: `BazzBasic.exe` is in the same
 - **Multiple tabs** for working with several files
 - **Predictive Mode**: a list of matching reserved words opens while typing (View → Predictive Mode, Ctrl+Space)
 
+## The lexer dropdown (status bar)
+
+The dropdown at the right end of the status bar shows the active file's **lexer** (the syntax highlighting mode) and changes it when you pick an entry. The four entries are **Text**, **BazzBasic**, **Markdown** and **json**.
+
+When you open a file or save it, the lexer is picked by the file extension:
+
+- `.bas` and `.bb` → **BazzBasic**
+- `.md` → **Markdown**
+- `.json` → **json**
+- any other extension → **BazzBasic**
+
+Saving a file under a different extension (Save As) picks the lexer again. **Text** (no highlighting) is never picked automatically — choose it from the dropdown by hand.
+
+Each lexer gets its own colours from the current theme (Light or Dark Mode):
+
+- **BazzBasic** files get the keyword colours (see Editor Features above).
+- **Markdown** files: headers are bold in the keyword colour, **strong** text is bold, *emphasised* text is italic, inline code is in the string colour, links and list markers are coloured, block quotes and strikethrough in the comment colour.
+- **json** files: property names, strings, numbers and the keywords `true`, `false` and `null` each get a distinct colour (strings in the string colour).
+- **Text** files stay plain (the theme's text colour).
+
+The **Open** and **Save As** dialogs list `All supported (*.bas;*.bb;*.md;*.json)` first, then one filter per file type, and *All files* last. Save As also defaults the extension to the current file type: on a json tab a name typed without an extension is saved as `.json` (on a Markdown tab as `.md`, on a BazzBasic tab as `.bas`).
+
+**Predictive Mode** (the autocomplete list) and the **Tree View** work only in BazzBasic mode.
+
+Run (F5) and the Compile commands behave as before, whatever the dropdown says.
+
 ## Keyboard Shortcuts & Menu Map
 
 | Menu | Shortcut | Action | CLI option |

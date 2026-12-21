@@ -183,7 +183,7 @@ public partial class Interpreter
         if (_pos < _tokens.Count &&
             (_tokens[_pos].Type == TokenType.TOK_VARIABLE || _tokens[_pos].Type == TokenType.TOK_CONSTANT))
         {
-            string varName = _tokens[_pos].StringValue ?? "";
+            int lengthSlot = _tokens[_pos].Type == TokenType.TOK_VARIABLE ? _tokens[_pos].Slot : 0;
             int savedPos = _pos;
             _pos++;
 
@@ -194,7 +194,7 @@ public partial class Interpreter
             {
                 _pos += 2; // Skip ()
                 Require(TokenType.TOK_RPAREN); // Skip outer )
-                return Value.FromNumber(_variables.GetArrayLength(varName));
+                return Value.FromNumber(_variables.GetArrayLength(lengthSlot));
             }
 
             // Not array length, restore and evaluate normally
@@ -364,7 +364,7 @@ public partial class Interpreter
             return Value.Zero;
         }
         
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         // Allow arr$() as well as arr$
         if (_pos + 1 < _tokens.Count
@@ -382,14 +382,14 @@ public partial class Interpreter
         Require(TokenType.TOK_RPAREN);
         
         // Ensure array exists, and empty it so a shorter split leaves no old elements behind
-        _variables.DeclareArray(arrayName);
-        _variables.GetAllArrayElements(arrayName)?.Clear();
+        _variables.DeclareArray(arraySlot);
+        _variables.GetAllArrayElements(arraySlot)?.Clear();
         
         // Split and populate array
         string[] parts = text.Split(delimiter);
         for (int i = 0; i < parts.Length; i++)
         {
-            _variables.SetArrayElement(arrayName, i.ToString(), Value.FromString(parts[i]));
+            _variables.SetArrayElement(arraySlot, i.ToString(), Value.FromString(parts[i]));
         }
         
         // Return number of parts
@@ -523,19 +523,14 @@ public partial class Interpreter
         return Value.FromString(sb.ToString());
     }
 
-    // Look up a name for FSTRING: built-in constants (PI#, EULER#, KEY_*#...)
-    // first, then user variables/constants. Same order as EvaluatePrimary().
     private bool TryGetFstringValue(string name, out Value value)
     {
         // Placeholder names come from the string at runtime, not from the lexer,
         // so they are not upper-cased yet. Variable tables use Ordinal comparison.
         name = name.ToUpperInvariant();
-        if (_builtinConstants.TryGetValue(name, out double constVal))
-        {
-            value = Value.FromNumber(constVal);
-            return true;
-        }
-        return _variables.TryGetVariable(name, out value);
+        return name.EndsWith('#')
+            ? _variables.TryGetConstant(name, out value)
+            : _variables.TryGetVariable(name, out value);
     }
 
     // Resolve a single placeholder content (already trimmed, non-empty)
@@ -597,7 +592,7 @@ public partial class Interpreter
             {
                 if (TryGetFstringValue(idx, out Value indexVal))
                 {
-                    resolved.Add(indexVal.AsString());
+                    resolved.Add(ArrayIndexKey(indexVal));
                 }
                 else
                 {
@@ -610,7 +605,7 @@ public partial class Interpreter
             else if (double.TryParse(idx, System.Globalization.NumberStyles.Any,
                 System.Globalization.CultureInfo.InvariantCulture, out double num))
             {
-                resolved.Add(num.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                resolved.Add(num == 0 ? "0" : num.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             // Bare identifier without suffix -> treat as a string-literal key.
             // Lets the user write {{-player$(name)-}} for player$("name") = ...
@@ -623,7 +618,13 @@ public partial class Interpreter
         string key = string.Join(",", resolved);
         try
         {
-            Value v = _variables.GetArrayElement(arrayName, key);
+            int slot = _variables.FindArraySlot(arrayName);
+            if (slot == 0)
+            {
+                Error($"FSTRING: Array not declared, use DIM first: {arrayName}");
+                return false;
+            }
+            Value v = _variables.GetArrayElement(slot, key);
             sb.Append(v.AsString());
             return true;
         }

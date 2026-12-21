@@ -203,7 +203,7 @@ END DEF
 
 
 ## Labels Inside Functions
-Functions can have local labels for GOTO/GOSUB:
+Functions can have local labels for GOTO and GOSUB:
 
 ```vb
 DEF FN countdown$(n$)
@@ -243,6 +243,8 @@ END DEF
 ```
 
 This produces: `GOTO cannot jump outside function: outside_label`
+
+A `BEGIN` in the same spot is rejected even earlier, before anything runs: `Error at line N: BEGIN cannot be inside DEF FN.` — even a target label inside the same function does not help, because a program cannot start inside a function.
 
 This restriction ensures functions are self-contained and predictable.
 

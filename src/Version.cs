@@ -17,7 +17,8 @@ namespace BazzBasic;
 
 public static partial class AppInfo
 {
-	// Currently under development
+	// Currently under development version
+	// Most likely a bit head of the latest release
     public const string Version = "1.9"; // IDE & "BBVER#" reads this too
     public const string Url = "https://ekbass.github.io/BazzBasic/";
     public const string Name = "BazzBasic";

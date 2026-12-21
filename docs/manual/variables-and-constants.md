@@ -72,18 +72,20 @@ LET MY_CONST# = c$ * b$
 a$ = 1 ' error: a$ not initialized
 
 LET B# = 1
-B# = B# + 3 ' error: Constant B# had value 1 when initialized, not allowed to change anymore
+B# = B# + 3 ' Error at line 6: Cannot change constant B#
 ```
 
-## Init with out a value
+## Init without a value
+Bare `LET` is allowed only for `$` variables — it declares them as empty text. For a `#` constant, bare `LET` stops the program: `Error at line N: Constants must be initialized with a value: B#`.
+
 ```vb
 ' If you want just to init var and not give value yet
 
-LET a$ ' declares variable
+LET a$ ' declares the variable as empty text
 
 a$ = 1 ' inits value 1 to variable
 
-LET B# ' works, but is a bit stupid since now B# is constant with value of nothing
+LET B# ' Error at line 7: Constants must be initialized with a value: B#
 ```
 
 ## Concatenated values
@@ -168,6 +170,7 @@ A comparison between a numeric and string variable is only made if the data type
 BazzBasic provides a full range of automatically initialized constants
 
 **Math:**
+
 | Constant | Description |
 |----------|-------------|
 | `PI#`, `HPI#`, `QPI#`, `TAU#` | π, π/2, π/4 and 2π — see [Math Functions](math_functions.md) |
@@ -177,6 +180,7 @@ BazzBasic provides a full range of automatically initialized constants
 > **Note:** if older code declares its own `AU#` with `LET`, remove that line — built-in constants cannot be redefined, so it is now an error.
 
 **Physics:**
+
 | Constant | Description |
 |----------|-------------|
 | `PHI#` | 1.618033988749895 — golden ratio φ (since 1.8) |
@@ -189,6 +193,7 @@ PRINT GRAV_E#   ' Output: 9.80665
 ```
 
 **Colors:**
+
 | Constant | Value (ARGB) | RGB |
 |----------|--------------|-----|
 | `BLACK#` | 0xFF000000 | (0, 0, 0) |
@@ -212,6 +217,7 @@ CIRCLE (160, 100), 40, YELLOW#
 ```
 
 **System:**
+
 | Constant | Description |
 |----------|-------------|
 | `PRG_ROOT#` | Full path to the program's base directory (always ends with a directory separator, so you can concatenate a relative path directly) |

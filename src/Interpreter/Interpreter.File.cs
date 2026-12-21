@@ -74,7 +74,7 @@ public partial class Interpreter
             return Value.Zero;
         }
 
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         // Allow arr$() as well as arr$
         if (_pos + 1 < _tokens.Count
@@ -94,12 +94,12 @@ public partial class Interpreter
 
         Require(TokenType.TOK_RPAREN, "Expected ')' after FILELIST arguments");
 
-        _variables.DeclareArray(arrayName);
-        _variables.GetAllArrayElements(arrayName)?.Clear();
+        _variables.DeclareArray(arraySlot);
+        _variables.GetAllArrayElements(arraySlot)?.Clear();
 
         var files = _fileManager.ListFiles(path, pattern);
         for (int i = 0; i < files.Count; i++)
-            _variables.SetArrayElement(arrayName, i.ToString(), Value.FromString(files[i]));
+            _variables.SetArrayElement(arraySlot, i.ToString(), Value.FromString(files[i]));
 
         return Value.FromNumber(files.Count);
     }
@@ -132,7 +132,7 @@ public partial class Interpreter
 
             if (!string.IsNullOrEmpty(varName) && (isNoParens || isEmptyParens))
             {
-                var elements = _variables.GetAllArrayElements(varName);
+                var elements = _variables.GetAllArrayElements(_tokens[_pos].Slot);
                 if (elements != null && elements.Count > 0)
                 {
                     _pos++; // consume variable token

@@ -68,12 +68,12 @@ public partial class Interpreter
         Require(TokenType.TOK_LPAREN, "Expected '(' after HTTPGET");
         string url = EvaluateExpression().AsString();
 
-        string? headersArrayName = null;
+        int headersSlot = 0;
         double timeoutSeconds = DefaultHttpTimeoutSeconds;
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++; // consume comma
-            headersArrayName = _tokens[_pos].StringValue ?? "";
+            headersSlot = ArrayArgumentSlot(_tokens[_pos]);
             _pos++;
 
             // Optional trailing argument: timeout in seconds
@@ -96,7 +96,7 @@ public partial class Interpreter
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            ApplyHeaders(request, headersArrayName);
+            ApplyHeaders(request, headersSlot);
             _lastHttpError = "";
             return Value.FromString(SendWithTimeout(request, timeoutSeconds));
         }
@@ -116,12 +116,12 @@ public partial class Interpreter
         Require(TokenType.TOK_COMMA, "Expected ',' after HTTPPOST url");
         string body = EvaluateExpression().AsString();
 
-        string? headersArrayName = null;
+        int headersSlot = 0;
         double timeoutSeconds = DefaultHttpTimeoutSeconds;
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++; // consume comma
-            headersArrayName = _tokens[_pos].StringValue ?? "";
+            headersSlot = ArrayArgumentSlot(_tokens[_pos]);
             _pos++;
 
             // Optional trailing argument: timeout in seconds
@@ -145,7 +145,7 @@ public partial class Interpreter
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, url);
             request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-            ApplyHeaders(request, headersArrayName);
+            ApplyHeaders(request, headersSlot);
             _lastHttpError = "";
             return Value.FromString(SendWithTimeout(request, timeoutSeconds));
         }
@@ -157,10 +157,10 @@ public partial class Interpreter
     }
 
     // Apply BazzBasic array elements as HTTP headers to a request
-    private void ApplyHeaders(HttpRequestMessage request, string? arrayName)
+    private void ApplyHeaders(HttpRequestMessage request, int arraySlot)
     {
-        if (arrayName == null) return;
-        var elements = _variables.GetAllArrayElements(arrayName);
+        if (arraySlot == 0) return;
+        var elements = _variables.GetAllArrayElements(arraySlot);
         if (elements == null) return;
 
         foreach (var kv in elements)
@@ -182,14 +182,14 @@ public partial class Interpreter
         _pos++;
         Require(TokenType.TOK_LPAREN, "Expected '(' after ASJSON");
 
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_RPAREN, "Expected ')' after ASJSON argument");
 
-        var elements = _variables.GetAllArrayElements(arrayName);
+        var elements = _variables.GetAllArrayElements(arraySlot);
         if (elements == null)
         {
-            Error($"Array not declared: {arrayName}");
+            Error($"Array not declared: {_variables.ArrayName(arraySlot)}");
             return Value.FromString("{}");
         }
 
@@ -291,7 +291,7 @@ public partial class Interpreter
         _pos++;
         Require(TokenType.TOK_LPAREN, "Expected '(' after ASARRAY");
 
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_COMMA, "Expected ',' in ASARRAY(arr$, data$)");
 
@@ -312,14 +312,14 @@ public partial class Interpreter
             return Value.Zero;
         }
 
-        if (!_variables.ArrayExists(arrayName))
-            _variables.DeclareArray(arrayName);
+        if (!_variables.ArrayExists(arraySlot))
+            _variables.DeclareArray(arraySlot);
 
         if (format == DataFormat.Xml)
         {
             try
             {
-                return Value.FromNumber(FlattenXml(data, arrayName));
+                return Value.FromNumber(FlattenXml(data, arraySlot));
             }
             catch (Exception ex)
             {
@@ -331,7 +331,7 @@ public partial class Interpreter
         try
         {
             var doc = System.Text.Json.JsonDocument.Parse(data.TrimStart('﻿'));
-            int count = FlattenJsonElement(doc.RootElement, arrayName, "");
+            int count = FlattenJsonElement(doc.RootElement, arraySlot, "");
             return Value.FromNumber(count);
         }
         catch (Exception ex)
@@ -342,7 +342,7 @@ public partial class Interpreter
     }
 
     // Recursively flatten JsonElement into array using comma-separated key paths
-    private int FlattenJsonElement(System.Text.Json.JsonElement el, string arrayName, string prefix)
+    private int FlattenJsonElement(System.Text.Json.JsonElement el, int arraySlot, string prefix)
     {
         int count = 0;
         switch (el.ValueKind)
@@ -351,7 +351,7 @@ public partial class Interpreter
                 foreach (var prop in el.EnumerateObject())
                 {
                     string key = prefix == "" ? prop.Name : $"{prefix},{prop.Name}";
-                    count += FlattenJsonElement(prop.Value, arrayName, key);
+                    count += FlattenJsonElement(prop.Value, arraySlot, key);
                 }
                 break;
 
@@ -360,28 +360,28 @@ public partial class Interpreter
                 foreach (var item in el.EnumerateArray())
                 {
                     string key = prefix == "" ? i.ToString() : $"{prefix},{i}";
-                    count += FlattenJsonElement(item, arrayName, key);
+                    count += FlattenJsonElement(item, arraySlot, key);
                     i++;
                 }
                 break;
 
             case System.Text.Json.JsonValueKind.String:
-                _variables.SetArrayElement(arrayName, prefix, Value.FromString(el.GetString() ?? ""));
+                _variables.SetArrayElement(arraySlot, prefix, Value.FromString(el.GetString() ?? ""));
                 count++;
                 break;
 
             case System.Text.Json.JsonValueKind.Number:
-                _variables.SetArrayElement(arrayName, prefix, Value.FromNumber(el.GetDouble()));
+                _variables.SetArrayElement(arraySlot, prefix, Value.FromNumber(el.GetDouble()));
                 count++;
                 break;
 
             case System.Text.Json.JsonValueKind.True:
-                _variables.SetArrayElement(arrayName, prefix, Value.FromNumber(1));
+                _variables.SetArrayElement(arraySlot, prefix, Value.FromNumber(1));
                 count++;
                 break;
 
             case System.Text.Json.JsonValueKind.False:
-                _variables.SetArrayElement(arrayName, prefix, Value.FromNumber(0));
+                _variables.SetArrayElement(arraySlot, prefix, Value.FromNumber(0));
                 count++;
                 break;
         }
@@ -392,7 +392,7 @@ public partial class Interpreter
     private void ExecuteLoadJson()
     {
         _pos++;
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_COMMA, "Expected ',' in LOADJSON arr$, path$");
         string path = EvaluateExpression().AsString();
@@ -400,10 +400,10 @@ public partial class Interpreter
         try
         {
             string json = System.IO.File.ReadAllText(_fileManager.ResolvePath(path));
-            if (!_variables.ArrayExists(arrayName))
-                _variables.DeclareArray(arrayName);
+            if (!_variables.ArrayExists(arraySlot))
+                _variables.DeclareArray(arraySlot);
             var doc = System.Text.Json.JsonDocument.Parse(json);
-            FlattenJsonElement(doc.RootElement, arrayName, "");
+            FlattenJsonElement(doc.RootElement, arraySlot, "");
         }
         catch (Exception ex)
         {
@@ -415,15 +415,15 @@ public partial class Interpreter
     private void ExecuteSaveJson()
     {
         _pos++;
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         Require(TokenType.TOK_COMMA, "Expected ',' in SAVEJSON arr$, path$");
         string path = EvaluateExpression().AsString();
 
-        var elements = _variables.GetAllArrayElements(arrayName);
+        var elements = _variables.GetAllArrayElements(arraySlot);
         if (elements == null)
         {
-            Error($"Array not declared: {arrayName}");
+            Error($"Array not declared: {_variables.ArrayName(arraySlot)}");
             return;
         }
 

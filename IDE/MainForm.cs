@@ -127,7 +127,7 @@ public partial class MainForm : Form
         {
             using var dialog = new OpenFileDialog
             {
-                Filter = "BazzBasic files (*.bas)|*.bas|All files (*.*)|*.*",
+                Filter = "All supported (*.bas;*.bb;*.md;*.json)|*.bas;*.bb;*.md;*.json|BazzBasic files (*.bas;*.bb)|*.bas;*.bb|Markdown files (*.md)|*.md|JSON files (*.json)|*.json|All files (*.*)|*.*",
                 DefaultExt = "bas",
                 InitialDirectory = Application.StartupPath,
                 RestoreDirectory = true
@@ -164,6 +164,7 @@ public partial class MainForm : Form
         
         tabControl.TabPages.Add(newTabPage);
         tabControl.SelectedTab = newTabPage;
+        ConfigureLexerForFile(editor, editorTab, path);
         
         editor.Focus();
     }
@@ -179,8 +180,8 @@ public partial class MainForm : Form
         {
             using var dialog = new SaveFileDialog
             {
-                Filter = "BazzBasic files (*.bas)|*.bas|All files (*.*)|*.*",
-                DefaultExt = "bas",
+                Filter = "All supported (*.bas;*.bb;*.md;*.json)|*.bas;*.bb;*.md;*.json|BazzBasic files (*.bas;*.bb)|*.bas;*.bb|Markdown files (*.md)|*.md|JSON files (*.json)|*.json|All files (*.*)|*.*",
+                DefaultExt = tab.LexerName switch { "json" => "json", "markdown" => "md", _ => "bas" },   // D194: follow the active tab's lexer; Untitled/"vb" -> "bas"
                 InitialDirectory = Application.StartupPath,
                 RestoreDirectory = true
             };
@@ -201,6 +202,7 @@ public partial class MainForm : Form
         
         IOFile.WriteAllText(path, tab.Editor.Text);
         tab.FilePath = path;
+        ConfigureLexerForFile(tab.Editor, tab, path);
         tab.IsModified = false;
         tabControl.SelectedTab.Text = IOPath.GetFileName(path);
         tabControl.Invalidate(); // Redraw tabs
@@ -856,6 +858,12 @@ public partial class MainForm : Form
     private void RefreshCodeTree()
     {
         if (!IsCodeTreeEnabled) return;
+        if (!IsActiveTabBasic())
+        {
+            treeRefreshTimer.Stop();
+            if (codeTree.Nodes.Count > 0) codeTree.Nodes.Clear();   // no stale labels on md/json/Text tabs
+            return;
+        }
         treeRefreshTimer.Stop();
 
         // Scan the active editor. Scintilla line i == index i after splitting on '\n'.
@@ -961,6 +969,94 @@ public partial class MainForm : Form
             ? tab.Editor
             : null;
 
+    // D189: the active tab is a BazzBasic tab when its lexer is vb
+    private bool IsActiveTabBasic() =>
+        tabControl.SelectedTab != null
+        && _tabs.TryGetValue(tabControl.SelectedTab, out var tab)
+        && tab.LexerName == "vb";
+
+    // D189: extension -> lexer name. Unknown extension = vb (status quo); "Text" is manual-only.
+    private static string LexerNameForPath(string? path) =>
+        path == null ? "vb"
+        : IOPath.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".md" => "markdown",
+            ".json" => "json",
+            _ => "vb",
+        };
+
+    // D190: the EditorTab.LexerName field of the tab that owns this editor, looked up in
+    // _tabs like the TextChanged handler does; "vb" when the editor is not yet registered
+    // (CreateEditor path). The wrapper's editor.LexerName getter is not reliable for this
+    // (it reports "container" for the Text lexer), so the field is the source of truth.
+    private string LexerNameOfEditor(Scintilla editor)
+    {
+        foreach (var tab in _tabs.Values)
+            if (tab.Editor == editor)
+                return tab.LexerName;
+        return "vb";
+    }
+
+    // D189: set one tab's lexer ("" = container/"Text"; LexerName="container" throws, see T33).
+    // The single place that keeps EditorTab.LexerName, editor.LexerName, keyword sets,
+    // colours, tree and combo in sync.
+    private void SetTabLexer(EditorTab tab, string lexerName)
+    {
+        tab.LexerName = lexerName;
+        var editor = tab.Editor;
+        if (editor.LexerName != lexerName)
+            editor.LexerName = lexerName;   // re-lexes on change; "" = SCI_SETLEXER 0 (container)
+        if (lexerName == "vb")
+        {
+            editor.SetKeywords(0, KeywordsControl);
+            editor.SetKeywords(1, KeywordsFunctions);
+            editor.SetKeywords(2, KeywordsIO);
+            editor.SetKeywords(3, KeywordsGraphics);
+        }
+        else if (lexerName == "json")
+        {
+            editor.SetKeywords(0, "true false null");   // D197: Lexilla JSON lexer marks true/false/null Keyword(11) only when in keyword set 0 (else Error(13)) - probe-proven 2026-12-08
+            editor.SetKeywords(1, "");
+            editor.SetKeywords(2, "");
+            editor.SetKeywords(3, "");
+        }
+        // markdown/text: lexer ignores keyword sets, nothing to do
+        ApplyEditorColors(editor);           // per-lexer branch inside (D189/D190)
+        RefreshCodeTree();
+        UpdateLexerComboBox();
+    }
+
+    private void ConfigureLexerForFile(Scintilla editor, EditorTab tab, string? path)
+        => SetTabLexer(tab, LexerNameForPath(path));
+
+    // D189: status-bar combo <- active tab's lexer.
+    // D190: read the EditorTab.LexerName FIELD (looked up via _tabs), not the wrapper getter.
+    private void UpdateLexerComboBox()
+    {
+        string lexerName = "vb";
+        if (tabControl.SelectedTab != null && _tabs.TryGetValue(tabControl.SelectedTab, out var tab))
+            lexerName = tab.LexerName;
+        int idx = lexerName switch
+        {
+            "" => 0,            // Text
+            "markdown" => 2,
+            "json" => 3,
+            _ => 1,             // "vb" (BazzBasic) and anything unknown
+        };
+        if (lexerComboBox.SelectedIndex != idx)
+            lexerComboBox.SelectedIndex = idx;   // fires _Changed; the equal-lexer guard there returns
+    }
+
+    // D189: user picked a lexer in the status-bar combo
+    private void LexerComboBox_Changed()
+    {
+        if (tabControl.SelectedTab == null || lexerComboBox.SelectedIndex < 0) return;
+        if (!_tabs.TryGetValue(tabControl.SelectedTab, out var tab)) return;
+        string lexerName = lexerComboBox.SelectedIndex switch { 0 => "", 1 => "vb", 2 => "markdown", _ => "json" };
+        if (tab.LexerName == lexerName) return;
+        SetTabLexer(tab, lexerName);
+    }
+
     private Scintilla CreateEditor()
     {
         var editor = new Scintilla();
@@ -1032,6 +1128,7 @@ public partial class MainForm : Form
     // Opens the list after typing, when Predictive Mode is on and the caret is in code
     private void Editor_CharAdded(object? sender, CharAddedEventArgs e)
     {
+        if (!IsActiveTabBasic()) return;
         if (!predictiveModeMenuItem.Checked) return;
         if (sender is not Scintilla editor || editor.AutoCActive) return;
 
@@ -1046,6 +1143,7 @@ public partial class MainForm : Form
     {
         var editor = ActiveEditor;
         if (editor == null) return;
+        if (!IsActiveTabBasic()) return;
         ShowAutoComplete(editor, 0);
     }
 
@@ -1096,7 +1194,7 @@ public partial class MainForm : Form
 
     // Control flow, declarations, logic
     private const string KeywordsControl =
-        "if then else elseif endif end while wend for to step next exit " +
+        "if then else elseif endif end while wend for to step next exit begin " +
         "dim let goto gosub return def fn include rem sleep " +
         "and or not true false on off";
 
@@ -1114,6 +1212,7 @@ public partial class MainForm : Form
         "print input cls color locate curpos getconsole inkey keydown waitkey " +
         "fileread filewrite fileappend fileexists filedelete filelist shell " +
         "httpget httppost httperror startlisten getrequest sendresponse stoplisten " +
+        "openpipe readpipe closepipe " +
         "asjson asarray loadjson savejson asxml loadxml savexml base64encode base64decode sha256 " +
         "isset haskey delkey delarray join rowcount arrkey args argcount";
 
@@ -1197,30 +1296,80 @@ public partial class MainForm : Form
 
         if (syntaxColoringMenuItem.Checked)
         {
-            editor.Styles[SCE_B_DEFAULT].ForeColor = t.Fore;
-            editor.Styles[SCE_B_COMMENT].ForeColor = t.Comment;
-            editor.Styles[SCE_B_NUMBER].ForeColor = t.Number;
-            editor.Styles[SCE_B_KEYWORD].ForeColor = t.Keyword;
-            editor.Styles[SCE_B_KEYWORD].Bold = true;
-            editor.Styles[SCE_B_STRING].ForeColor = t.String;
-            editor.Styles[SCE_B_STRINGEOL].ForeColor = t.String;
-            editor.Styles[SCE_B_OPERATOR].ForeColor = t.Operator;
-            editor.Styles[SCE_B_IDENTIFIER].ForeColor = t.Fore;
-            editor.Styles[SCE_B_KEYWORD2].ForeColor = t.Keyword2; // Functions
-            editor.Styles[SCE_B_KEYWORD3].ForeColor = t.Keyword3; // I/O, files, arrays
-            editor.Styles[SCE_B_KEYWORD4].ForeColor = t.Keyword4; // Graphics & sound
+            switch (LexerNameOfEditor(editor))   // D190/D194: per-lexer style mapping
+            {
+                case "vb":
+                editor.Styles[SCE_B_DEFAULT].ForeColor = t.Fore;
+                editor.Styles[SCE_B_COMMENT].ForeColor = t.Comment;
+                editor.Styles[SCE_B_NUMBER].ForeColor = t.Number;
+                editor.Styles[SCE_B_KEYWORD].ForeColor = t.Keyword;
+                editor.Styles[SCE_B_KEYWORD].Bold = true;
+                editor.Styles[SCE_B_STRING].ForeColor = t.String;
+                editor.Styles[SCE_B_STRINGEOL].ForeColor = t.String;
+                editor.Styles[SCE_B_OPERATOR].ForeColor = t.Operator;
+                editor.Styles[SCE_B_IDENTIFIER].ForeColor = t.Fore;
+                editor.Styles[SCE_B_KEYWORD2].ForeColor = t.Keyword2; // Functions
+                editor.Styles[SCE_B_KEYWORD3].ForeColor = t.Keyword3; // I/O, files, arrays
+                editor.Styles[SCE_B_KEYWORD4].ForeColor = t.Keyword4; // Graphics & sound
+                break;
+                case "markdown":
+                    for (int h = Style.Markdown.Header1; h <= Style.Markdown.Header6; h++)   // 6..11
+                    {
+                        editor.Styles[h].ForeColor = t.Keyword;
+                        editor.Styles[h].Bold = true;
+                    }
+                    editor.Styles[Style.Markdown.Strong1].Bold = true;
+                    editor.Styles[Style.Markdown.Strong1].ForeColor = t.Fore;
+                    editor.Styles[Style.Markdown.Strong2].Bold = true;
+                    editor.Styles[Style.Markdown.Strong2].ForeColor = t.Fore;
+                    editor.Styles[Style.Markdown.Em1].Italic = true;
+                    editor.Styles[Style.Markdown.Em1].ForeColor = t.Fore;
+                    editor.Styles[Style.Markdown.Em2].Italic = true;
+                    editor.Styles[Style.Markdown.Em2].ForeColor = t.Fore;
+                    editor.Styles[Style.Markdown.Code].ForeColor = t.String;
+                    editor.Styles[Style.Markdown.Code2].ForeColor = t.String;
+                    editor.Styles[Style.Markdown.CodeBk].ForeColor = t.String;
+                    editor.Styles[Style.Markdown.PreChar].ForeColor = t.String;
+                    editor.Styles[Style.Markdown.Link].ForeColor = t.Keyword2;
+                    editor.Styles[Style.Markdown.BlockQuote].ForeColor = t.Comment;
+                    editor.Styles[Style.Markdown.Strikeout].ForeColor = t.Comment;
+                    editor.Styles[Style.Markdown.HRule].ForeColor = t.Operator;
+                    editor.Styles[Style.Markdown.UListItem].ForeColor = t.Keyword3;
+                    editor.Styles[Style.Markdown.OListItem].ForeColor = t.Keyword3;
+                    editor.Styles[Style.Markdown.Default].ForeColor = t.Fore;
+                    editor.Styles[Style.Markdown.LineBegin].ForeColor = t.Fore;
+                    break;
+                case "json":
+                    editor.Styles[Style.Json.String].ForeColor = t.String;
+                    editor.Styles[Style.Json.StringEol].ForeColor = t.String;
+                    editor.Styles[Style.Json.EscapeSequence].ForeColor = t.String;
+                    editor.Styles[Style.Json.PropertyName].ForeColor = t.Keyword3;
+                    editor.Styles[Style.Json.Number].ForeColor = t.Number;
+                    editor.Styles[Style.Json.Keyword].ForeColor = t.Keyword;      // true/false/null
+                    editor.Styles[Style.Json.LdKeyword].ForeColor = t.Keyword;    // JSON-LD @keywords
+                    editor.Styles[Style.Json.Operator].ForeColor = t.Operator;
+                    editor.Styles[Style.Json.LineComment].ForeColor = t.Comment;
+                    editor.Styles[Style.Json.BlockComment].ForeColor = t.Comment;
+                    editor.Styles[Style.Json.Uri].ForeColor = t.Keyword2;
+                    editor.Styles[Style.Json.CompactIRI].ForeColor = t.Keyword2;
+                    editor.Styles[Style.Json.Error].ForeColor = t.String;         // see table J note
+                    editor.Styles[Style.Json.Default].ForeColor = t.Fore;
+                    break;
+                // default: "" (Text) or unknown lexer - no mapping; StyleClearAll (:1273)
+                // already set every style to Style.Default = theme fore/regular
+            }
         }
         else
         {
-            // Syntax coloring off: the lexer keeps running, but every lexer style
-            // renders as plain text in the theme's foreground colour.
-            // Gutter, caret and selection keep their colours (they are editor chrome).
-            foreach (int style in new[] { SCE_B_DEFAULT, SCE_B_COMMENT, SCE_B_NUMBER,
-                                          SCE_B_KEYWORD, SCE_B_STRING, SCE_B_STRINGEOL, SCE_B_OPERATOR,
-                                          SCE_B_IDENTIFIER, SCE_B_KEYWORD2, SCE_B_KEYWORD3, SCE_B_KEYWORD4 })
+            // Syntax coloring off (D194): flatten EVERY style of EVERY lexer. Style.Max does
+            // not exist in the 5.6.0 wrapper (reflection-verified 2026-12-06), so use
+            // Scintilla's STYLE_MAX = 255 (Styles.Count = 256, verified). Style.LineNumber (33)
+            // is re-set after this branch; gutter, caret and selection keep their colours.
+            for (int s = 0; s <= 255; s++)
             {
-                editor.Styles[style].ForeColor = t.Fore;
-                editor.Styles[style].Bold = false;
+                editor.Styles[s].ForeColor = t.Fore;
+                editor.Styles[s].Bold = false;
+                editor.Styles[s].Italic = false;
             }
         }
 
@@ -1302,6 +1451,10 @@ public partial class MainForm : Form
         statusStrip.ForeColor = t.ChromeFore;
         statusLabel.ForeColor = t.ChromeFore;
         positionLabel.ForeColor = t.ChromeFore;
+        lexerComboBox.BackColor = t.ChromeBack;
+        lexerComboBox.ForeColor = t.ChromeFore;
+        lexerComboBox.ComboBox.BackColor = t.DropDownBack;
+        lexerComboBox.ComboBox.ForeColor = t.ChromeFore;
         this.BackColor = t.ChromeBack;
 
         lightModeMenuItem.Checked = !t.IsDark;
@@ -1395,6 +1548,7 @@ public class EditorTab
     public Scintilla Editor { get; }
     public string? FilePath { get; set; }
     public bool IsModified { get; set; }
+    public string LexerName { get; set; }   // Scintilla lexer name: "" = Text, "vb", "markdown", "json"
 
     public EditorTab(TabPage tabPage, Scintilla editor, string? filePath)
     {
@@ -1402,6 +1556,7 @@ public class EditorTab
         Editor = editor;
         FilePath = filePath;
         IsModified = false;
+        LexerName = "vb";
     }
 }
 

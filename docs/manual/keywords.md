@@ -8,6 +8,7 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 ## Control Flow
 | Keyword | Description |
 |---------|-------------|
+| `BEGIN` | `BEGIN [label]`: like `GOTO`, but allowed only once per program — see control-flow.md |
 | `DEF` | Begin function definition (`DEF FN name$(...)`) |
 | `DIM` | Declare array (re-DIM of an existing global array keeps its contents) |
 | `ELSE` | Alternative branch in IF block |
@@ -115,12 +116,15 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `ASXML` | Convert array to XML string |
 | `BASE64DECODE` | Decode Base64 string |
 | `BASE64ENCODE` | Encode string to Base64 |
+| `CLOSEPIPE` | Close the pipe from `OPENPIPE`; drops unread lines (silent no-op if no pipe is open) |
 | `GETREQUEST` | Wait for an HTTP request (blocks); returns POST/PUT/PATCH body or GET query string without `?`; `""` on timeout |
 | `HTTPERROR` | Error message of the latest HTTPGET/HTTPPOST; `""` if it succeeded |
 | `HTTPGET` | HTTP GET request; returns `""` and sets `HTTPERROR` on failure |
 | `HTTPPOST` | HTTP POST request; returns `""` and sets `HTTPERROR` on failure |
 | `LOADJSON` | Load JSON file into array |
 | `LOADXML` | Load XML file into array |
+| `OPENPIPE` | Open a named pipe mailbox: `OPENPIPE name$` creates `\\.\pipe\<name$>` for other programs to write lines to |
+| `READPIPE` | Next message from the pipe, or `""` when nothing is queued (never blocks) |
 | `SAVEJSON` | Save array as JSON file |
 | `SAVEXML` | Save array as XML file |
 | `SENDRESPONSE` | Send text response to the pending request (200 OK, CORS enabled) |

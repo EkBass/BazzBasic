@@ -18,6 +18,15 @@ namespace BazzBasic.Lexer;
 public readonly struct Token
 {
     public readonly TokenType Type;
+    // Runtime only. Zero means unbound. Never serialized into .bb libraries.
+    public readonly int Slot;
+
+    internal Token(Token source, int slot)
+    {
+        this = source;
+        Slot = slot;
+    }
+
     public readonly double NumValue;
     public readonly string? StringValue;
     public readonly int Line;

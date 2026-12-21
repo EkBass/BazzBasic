@@ -25,13 +25,18 @@ public partial class Interpreter
     // GOTO / GOSUB / RETURN
     // ========================================================================
     
-    private void ExecuteGoto()
+    private void ExecuteGoto()  => ExecuteJumpCore("GOTO");
+    private void ExecuteBegin() => ExecuteJumpCore("BEGIN");
+
+    // Shared GOTO/BEGIN target resolution: a [label], or a variable/constant holding
+    // a label name. Only the keyword name in the error messages differs.
+    private void ExecuteJumpCore(string keyword)
     {
         _pos++;
         
         if (_pos >= _tokens.Count)
         {
-            Error("Expected label after GOTO");
+            Error($"Expected label after {keyword}");
             return;
         }
         
@@ -46,22 +51,23 @@ public partial class Interpreter
         // Allowing GOTO to accept variables that contain label names makes me uber nerd (read lazy) but thats basic 
         else if (_tokens[_pos].Type == TokenType.TOK_VARIABLE || _tokens[_pos].Type == TokenType.TOK_CONSTANT)
         {
-            string varName = _tokens[_pos].StringValue ?? "";
+            Token target = _tokens[_pos];
+            string varName = target.StringValue ?? "";
             _pos++;
-            try
-            {
-                Value val = _variables.GetVariable(varName);
-                labelName = val.AsString().Trim('[', ']').ToUpperInvariant();
-            }
-            catch (UndefinedVariableException)
+            Value val;
+            bool found = target.Type == TokenType.TOK_CONSTANT
+                ? _variables.TryGetConstant(target.Slot, out val)
+                : _variables.TryGetVariable(target.Slot, out val);
+            if (!found)
             {
                 Error($"Undefined variable: {varName}");
                 return;
             }
+            labelName = val.AsString().Trim('[', ']').ToUpperInvariant();
         }
         else
         {
-            Error("Expected label or variable after GOTO");
+            Error($"Expected label or variable after {keyword}");
             return;
         }
         
@@ -75,7 +81,7 @@ public partial class Interpreter
         {
             if (targetPos < _functionStartPos || targetPos > _functionEndPos)
             {
-                Error($"GOTO cannot jump outside function: {labelName}");
+                Error($"{keyword} cannot jump outside function: {labelName}");
                 return;
             }
         }
@@ -102,18 +108,19 @@ public partial class Interpreter
         }
         else if (_tokens[_pos].Type == TokenType.TOK_VARIABLE || _tokens[_pos].Type == TokenType.TOK_CONSTANT)
         {
-            string varName = _tokens[_pos].StringValue ?? "";
+            Token target = _tokens[_pos];
+            string varName = target.StringValue ?? "";
             _pos++;
-            try
-            {
-                Value val = _variables.GetVariable(varName);
-                labelName = val.AsString().Trim('[', ']').ToUpperInvariant();
-            }
-            catch (UndefinedVariableException)
+            Value val;
+            bool found = target.Type == TokenType.TOK_CONSTANT
+                ? _variables.TryGetConstant(target.Slot, out val)
+                : _variables.TryGetVariable(target.Slot, out val);
+            if (!found)
             {
                 Error($"Undefined variable: {varName}");
                 return;
             }
+            labelName = val.AsString().Trim('[', ']').ToUpperInvariant();
         }
         else
         {

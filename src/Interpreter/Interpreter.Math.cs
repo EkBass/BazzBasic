@@ -369,7 +369,6 @@ public partial class Interpreter
             return Value.Zero;
         }
 
-        string name = tok.StringValue ?? "";
         _pos++;
 
         // Followed by '(' -> array-element access syntax. Skip balanced parens
@@ -404,7 +403,10 @@ public partial class Interpreter
         }
         _pos++; // consume RPAREN
 
-        return _variables.VariableExists(name)
+        bool exists = tok.Type == TokenType.TOK_CONSTANT
+            ? _variables.IsConstant(tok.Slot)
+            : _variables.VariableExists(tok.Slot);
+        return exists
             ? Value.FromNumber(1)
             : Value.Zero;
     }

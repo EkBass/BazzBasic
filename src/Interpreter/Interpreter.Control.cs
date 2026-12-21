@@ -214,9 +214,25 @@ public partial class Interpreter
                 {
                     _pos++;
                     if (IsEndOfStatement())
+                    {
                         depth++;
+                        _pos = savedPos;        // block IF: normal scan resumes at the IF token
+                    }
+                    else
+                    {
+                        // O21/T35: a one-line IF owns its whole logical line, including any
+                        // ELSE on it. Skip to the line end so that inner ELSE is not mistaken
+                        // for this block's ELSE/ELSEIF (the depth==1 return below, :240-243).
+                        while (_pos < _tokens.Count && _tokens[_pos].Type != TokenType.TOK_NEWLINE &&
+                               _tokens[_pos].Type != TokenType.TOK_EOF)
+                            _pos++;
+                        continue;               // loop top: SkipNewlines() + bounds check
+                    }
                 }
-                _pos = savedPos;
+                else
+                {
+                    _pos = savedPos;            // no THEN before end of line (runtime error anyway)
+                }
             }
             else if (token.Type == TokenType.TOK_ENDIF)
             {
@@ -308,7 +324,7 @@ public partial class Interpreter
             return;
         }
         
-        string varName = _tokens[_pos].StringValue ?? "";
+        int slot = _tokens[_pos].Slot;
         _pos++;
         
         Require(TokenType.TOK_EQUALS);
@@ -329,7 +345,7 @@ public partial class Interpreter
             stepVal = EvaluateExpression().AsNumber();
         }
         
-        _variables.SetVariable(varName, Value.FromNumber(startVal));
+        _variables.SetVariable(slot, Value.FromNumber(startVal));
         
         bool shouldExecute = (stepVal > 0 && startVal <= endVal) || (stepVal < 0 && startVal >= endVal);
         
@@ -337,7 +353,7 @@ public partial class Interpreter
         {
             _forStack.Push(new ForState
             {
-                VarName = varName,
+                VariableSlot = slot,
                 EndValue = endVal,
                 StepValue = stepVal,
                 LoopPosition = _pos,
@@ -365,7 +381,12 @@ public partial class Interpreter
         }
 
         ForState state = _forStack.Peek();
-        double currentVal = _variables.GetVariable(state.VarName).AsNumber();
+        if (!_variables.TryGetVariable(state.VariableSlot, out Value counter))
+        {
+            Error("FOR counter is not visible in this scope");
+            return;
+        }
+        double currentVal = counter.AsNumber();
         currentVal += state.StepValue;
 
         bool done = (state.StepValue > 0 && currentVal > state.EndValue) ||
@@ -377,7 +398,7 @@ public partial class Interpreter
         }
         else
         {
-            _variables.SetVariable(state.VarName, Value.FromNumber(currentVal));
+            _variables.SetVariable(state.VariableSlot, Value.FromNumber(currentVal));
             _pos = state.LoopPosition;
         }
     }

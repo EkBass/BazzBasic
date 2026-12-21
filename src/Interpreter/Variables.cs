@@ -1,4 +1,4 @@
-﻿/*
+/*
  BazzBasic project
  Url: https://github.com/EkBass/BazzBasic
  
@@ -19,279 +19,281 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace BazzBasic.Interpreter;
 
-// Exception for undefined variables
-public class UndefinedVariableException(string variableName) : Exception($"Undefined variable: {variableName}")
-{
-    public string VariableName { get; } = variableName;
-}
-
 public class Variables
 {
     // Regular variables (name ends with $)
-    private readonly Dictionary<string, Value> _variables = new(StringComparer.Ordinal); // IgnoreCase);
+    private readonly Dictionary<string, int> _variableSlots = new(StringComparer.Ordinal);
+    private Value?[] _globals = [];
+    private (int Depth, Value Value)[] _locals = [];
+    private readonly Stack<(int Slot, int Depth, Value Value)> _savedLocals = new();
 
     // Constants (name ends with #) - immutable after first assignment
-    private readonly Dictionary<string, Value> _constants = new(StringComparer.Ordinal); // IgnoreCase);
-    
+    private readonly Dictionary<string, int> _constantSlots = new(StringComparer.Ordinal);
+    private Value?[] _constants = new Value?[256];
+
     // Arrays - stored as OrderedDictionary<string, Value> per array.
     // OrderedDictionary (System.Collections.Generic, .NET 9+) guarantees insertion order
     // and gives O(1) indexed access via GetAt() - a plain Dictionary only preserves
     // insertion order as an implementation detail, not a documented guarantee, which
     // matters once arrays are enumerated by index (see ARRKEY).
-    // Key format: "arrayname$" -> OrderedDictionary of (key -> value)
-    private readonly Dictionary<string, OrderedDictionary<string, Value>> _arrays = new(StringComparer.Ordinal); // IgnoreCase);
-
-    // Scope management (for user functions)
-    private readonly Stack<Dictionary<string, Value>> _localScopes = new();
-
-    // Function-local arrays, one table per call frame (pushed/popped together
-    // with _localScopes). Without this, arrays DIM'd inside DEF FN lived in the
-    // global table and kept their contents between calls.
-    private readonly Stack<Dictionary<string, OrderedDictionary<string, Value>>> _localArrayScopes = new();
+    // A scalar and an array can share a slot without sharing their values.
+    private OrderedDictionary<string, Value>?[] _arrays = [];
+    private (int Depth, OrderedDictionary<string, Value>? Cells)[] _localArrays = [];
+    private readonly Stack<(int Slot, int Depth, OrderedDictionary<string, Value>? Cells)> _savedArrays = new();
+    private readonly Stack<(int Scalars, int Arrays)> _localScopes = new();
+    private readonly List<string> _slotNames = [""];
 
     // ========================================================================
     // Variables
     // ========================================================================
     
-    public void SetVariable(string name, Value value)
+    public int BindVariable(string name)
     {
-        // string key = name.ToUpperInvariant();
-        
-        // If in local scope, ONLY write to local scope
-        if (_localScopes.Count > 0)
+        if (!_variableSlots.TryGetValue(name, out int slot))
         {
-            _localScopes.Peek()[name] = value;
+            slot = _variableSlots.Count + 1;
+            _variableSlots.Add(name, slot);
+            _slotNames.Add(name);
+        }
+        return slot;
+    }
+
+    public void AllocateVariables()
+    {
+        _globals = new Value?[_variableSlots.Count + 1];
+        _locals = new (int, Value)[_globals.Length];
+        _arrays = new OrderedDictionary<string, Value>?[_globals.Length];
+        _localArrays = new (int, OrderedDictionary<string, Value>?)[_globals.Length];
+    }
+
+    public void SetVariable(int slot, Value value)
+    {
+        int depth = _localScopes.Count;
+        if (depth == 0)
+        {
+            _globals[slot] = value;
             return;
         }
-        
-        _variables[name] = value;
+
+        // Save the caller's entry only on the first write at this depth.
+        ref var entry = ref _locals[slot];
+        if (entry.Depth != depth)
+            _savedLocals.Push((slot, entry.Depth, entry.Value));
+        entry = (depth, value);
     }
 
-    public Value GetVariable(string name)
+    public bool TryGetVariable(int slot, out Value value)
     {
-        //string key = name.ToUpperInvariant();
-        
-        // If in local scope, ONLY check local scope (and constants)
-        if (_localScopes.Count > 0)
+        int depth = _localScopes.Count;
+        if (depth == 0)
         {
-            if (_localScopes.Peek().TryGetValue(name, out Value localValue))
-                return localValue;
-            
-            // Constants are accessible everywhere (they're immutable)
-            if (_constants.TryGetValue(name, out Value constValue))
-                return constValue;
-            
-            // Not found in local scope
-            throw new UndefinedVariableException(name);
+            ref readonly var global = ref _globals[slot];
+            value = global.GetValueOrDefault();
+            return global.HasValue;
         }
-        
-        // Global scope
-        if (_variables.TryGetValue(name, out Value value))
-            return value;
-        
-        // Check if it's a constant
-        if (_constants.TryGetValue(name, out value))
-            return value;
-        
-        // Undefined variable - throw exception
-        throw new UndefinedVariableException(name);
+        ref readonly var entry = ref _locals[slot];
+        value = entry.Value;
+        return entry.Depth == depth;
     }
 
+    // Only dynamic FSTRING placeholders fall back to globals inside a function.
     public bool TryGetVariable(string name, out Value value)
     {
-        // string key = name.ToUpperInvariant();
-        
-        // Check local scope first
-        if (_localScopes.Count > 0 && _localScopes.Peek().TryGetValue(name, out value))
-            return true;
-        
-        if (_variables.TryGetValue(name, out value))
-            return true;
-        
-        // Check if it's a constant
-        if (_constants.TryGetValue(name, out value))
-            return true;
-        
+        if (_variableSlots.TryGetValue(name, out int slot))
+        {
+            if (TryGetVariable(slot, out value))
+                return true;
+            if (_globals[slot] is Value global)
+            {
+                value = global;
+                return true;
+            }
+        }
         value = Value.Zero;
         return false;
     }
 
-    public bool VariableExists(string name)
-    {
-        // lexer.cs uppercases all variable names, so we do not need to worry about case sensitivity here.
-        // We use param "name" directly, no need for key = name 
-        // string key = name.ToUpperInvariant();
-        // If in local scope, ONLY check local scope (and constants)
-        if (_localScopes.Count > 0)
-        {
-            return _localScopes.Peek().ContainsKey(name) || _constants.ContainsKey(name);
-        }
-        
-        return _variables.ContainsKey(name) || _constants.ContainsKey(name);
-    }
+    public bool VariableExists(int slot) => _localScopes.Count == 0
+        ? _globals[slot].HasValue : _locals[slot].Depth == _localScopes.Count;
 
     // ========================================================================
     // Constants
     // ========================================================================
     
-    public bool SetConstant(string name, Value value)
+    // Reserving a slot does not execute LET. Null means the declaration has not run.
+    public int BindConstant(string name)
     {
-        // string key = name.ToUpperInvariant();
-        
-        // Constants can only be set once
-        if (_constants.ContainsKey(name))
+        if (_constantSlots.TryGetValue(name, out int slot))
+            return slot;
+
+        slot = _constantSlots.Count + 1;
+        if (slot >= _constants.Length)
+            Array.Resize(ref _constants, _constants.Length * 2);
+        _constantSlots.Add(name, slot);
+        return slot;
+    }
+
+    public bool SetConstant(string name, Value value) => SetConstant(BindConstant(name), value);
+
+    public bool SetConstant(int slot, Value value)
+    {
+        if (slot == 0 || _constants[slot].HasValue)
             return false;
-        
-        _constants[name] = value;
+        _constants[slot] = value;
         return true;
     }
 
-    public bool IsConstant(string name)
+    // FSTRING placeholders are parsed at runtime and have no source token.
+    public bool TryGetConstant(string name, out Value value) =>
+        TryGetConstant(_constantSlots.GetValueOrDefault(name), out value);
+
+    public bool TryGetConstant(int slot, out Value value)
     {
-        return _constants.ContainsKey(name); //.ToUpperInvariant());
+        ref readonly var entry = ref _constants[slot];
+        value = entry.GetValueOrDefault();
+        return entry.HasValue;
     }
+
+    public bool IsConstant(int slot) => _constants[slot].HasValue;
 
     // ========================================================================
     // Arrays
     // ========================================================================
     
-    // Find an array. Inside a function ONLY the function's own local arrays are
-    // visible - global arrays are not, same as global $ variables. Arrays go into
-    // a function as an ASJSON() string and are rebuilt there with ASARRAY().
-    private bool TryResolveArray(string key, [NotNullWhen(true)] out OrderedDictionary<string, Value>? array)
+    // Dynamic placeholders do not have a bound variable token.
+    public string ArrayName(int slot) => _slotNames[slot];
+    public int FindArraySlot(string name) => _variableSlots.GetValueOrDefault(name);
+
+    // Data import also accepts names supplied as string literals.
+    public int BindArrayName(string name)
     {
-        if (_localArrayScopes.Count > 0)
-            return _localArrayScopes.Peek().TryGetValue(key, out array);
-        return _arrays.TryGetValue(key, out array);
+        int slot = BindVariable(name);
+        if (slot >= _arrays.Length)
+        {
+            int size = _arrays.Length * 2;
+            Array.Resize(ref _arrays, size);
+            Array.Resize(ref _localArrays, size);
+            Array.Resize(ref _globals, size);
+            Array.Resize(ref _locals, size);
+        }
+        return slot;
     }
 
-    // Error text for an array that doesn't resolve. Inside a function, if a global
-    // array of that name exists, say why it isn't visible instead of "use DIM".
-    private string ArrayNotDeclaredMessage(string arrayName)
+    private bool TryResolveArray(int slot, [NotNullWhen(true)] out OrderedDictionary<string, Value>? array)
     {
-        if (_localArrayScopes.Count > 0 && _arrays.ContainsKey(arrayName)) //.ToUpperInvariant()))
+        int depth = _localScopes.Count;
+        if (depth == 0)
+            array = _arrays[slot];
+        else
+        {
+            ref readonly var local = ref _localArrays[slot];
+            array = local.Depth == depth ? local.Cells : null;
+        }
+        return array != null;
+    }
+
+    private string ArrayNotDeclaredMessage(int slot)
+    {
+        string arrayName = _slotNames[slot];
+        if (IsInLocalScope && _arrays[slot] != null)
             return $"Global array {arrayName} is not visible inside DEF FN - pass it as a parameter with ASJSON() and rebuild it with ASARRAY()";
         return $"Array not declared, use DIM first: {arrayName}";
     }
 
-    private static OrderedDictionary<string, Value> NewArray() =>
-        new(StringComparer.Ordinal); // IgnoreCase);
-
-    // Implicit declaration (SPLIT, JOIN, network helpers...): no-op if the
-    // name already resolves to an array. Otherwise create it in the current
-    // scope - inside a function that means a local array.
-    public void DeclareArray(string name)
+    public void DeclareArray(int slot)
     {
-        // string key = name.ToUpperInvariant();
-        if (TryResolveArray(name, out _))
-            return;
-
-        if (_localArrayScopes.Count > 0)
-            _localArrayScopes.Peek()[name] = NewArray();
-        else
-            _arrays[name] = NewArray();
+        if (!ArrayExists(slot))
+            DimArray(slot);
     }
 
-    // Explicit DIM. Inside a function it ALWAYS creates a fresh, empty local
-    // array (shadowing any global of the same name), so every call - and every
-    // recursion level - gets its own array. At global level it keeps the old
-    // behavior: re-DIM of an existing array is a no-op.
-    public void DimArray(string name)
+    public void DimArray(int slot)
     {
-        // string key = name.ToUpperInvariant();
-        if (_localArrayScopes.Count > 0)
+        int depth = _localScopes.Count;
+        if (depth == 0)
         {
-            _localArrayScopes.Peek()[name] = NewArray();
+            _arrays[slot] ??= new(StringComparer.Ordinal);
             return;
         }
 
-        if (!_arrays.ContainsKey(name))
-            _arrays[name] = NewArray();
+        // Local DIM starts fresh. Save the caller only once, even after DELARRAY.
+        ref var entry = ref _localArrays[slot];
+        if (entry.Depth != depth)
+            _savedArrays.Push((slot, entry.Depth, entry.Cells));
+        entry = (depth, new OrderedDictionary<string, Value>(StringComparer.Ordinal));
     }
 
-    public bool ArrayExists(string name)
-    {
-        return TryResolveArray(name, out _); //.ToUpperInvariant(), out _);
-    }
+    public bool ArrayExists(int slot) => TryResolveArray(slot, out _);
 
-    public void SetArrayElement(string arrayName, string index, Value value)
+    public void SetArrayElement(int slot, string index, Value value)
     {
-        // string key = arrayName.ToUpperInvariant();
-        
         // Check if array is declared - do NOT auto-declare
-        if (!TryResolveArray(arrayName, out var value1))
+        if (!TryResolveArray(slot, out var array))
         {
-            throw new InvalidOperationException(ArrayNotDeclaredMessage(arrayName));
+            throw new InvalidOperationException(ArrayNotDeclaredMessage(slot));
         }
 
-        value1[index] = value;
+        array[index] = value;
     }
 
-    public Value GetArrayElement(string arrayName, string index)
+    public Value GetArrayElement(int slot, string index)
     {
-        // string key = arrayName.ToUpperInvariant();
-        
-        if (!TryResolveArray(arrayName, out var array))
+        if (!TryResolveArray(slot, out var array))
         {
-            throw new InvalidOperationException(ArrayNotDeclaredMessage(arrayName));
+            throw new InvalidOperationException(ArrayNotDeclaredMessage(slot));
         }
         
         if (array.TryGetValue(index, out Value value))
             return value;
         
-        throw new InvalidOperationException($"Array element {arrayName}({index}) not initialized");
+        throw new InvalidOperationException($"Array element {_slotNames[slot]}({index}) not initialized");
     }
 
-    public bool HasKey(string arrayName, string index)
+    public bool HasKey(int slot, string index)
     {
-        // string key = arrayName.ToUpperInvariant();
-        
-        if (!TryResolveArray(arrayName, out var array))
+        if (!TryResolveArray(slot, out var array))
             return false;
         
         return array.ContainsKey(index);
     }
 
-    public bool DeleteKey(string arrayName, string index)
+    public bool DeleteKey(int slot, string index)
     {
-        // string key = arrayName.ToUpperInvariant();
-        
         // Unknown array = error, like element read/write (T22). A missing key is not: false.
-        if (!TryResolveArray(arrayName, out var array))
-            throw new InvalidOperationException(ArrayNotDeclaredMessage(arrayName));
+        if (!TryResolveArray(slot, out var array))
+            throw new InvalidOperationException(ArrayNotDeclaredMessage(slot));
         
         return array.Remove(index);
     }
 
-    public bool DeleteArray(string arrayName)
+    public bool DeleteArray(int slot)
     {
-        // string key = arrayName.ToUpperInvariant();
-        if (_localArrayScopes.Count > 0)
-            return _localArrayScopes.Peek().Remove(arrayName);
-        return _arrays.Remove(arrayName);
+        if (!ArrayExists(slot))
+            return false;
+        if (IsInLocalScope)
+            _localArrays[slot].Cells = null;
+        else
+            _arrays[slot] = null;
+        return true;
     }
 
-    public int GetArrayLength(string arrayName)
+    public int GetArrayLength(int slot)
     {
-        // string key = arrayName.ToUpperInvariant();
-        
-        if (!TryResolveArray(arrayName, out var array))
+        if (!TryResolveArray(slot, out var array))
             return 0;
         
         return array.Count;
     }
 
-    public OrderedDictionary<string, Value>? GetAllArrayElements(string arrayName)
+    public OrderedDictionary<string, Value>? GetAllArrayElements(int slot)
     {
-        // string key = arrayName.ToUpperInvariant();
-        return TryResolveArray(arrayName, out var array) ? array : null;
+        return TryResolveArray(slot, out var array) ? array : null;
     }
 
     // Count unique first-dimension values (for ROWCOUNT)
     // e.g. keys "0,name", "0,gravity", "1,name" → 2 unique rows
-    public int GetArrayRowCount(string arrayName)
+    public int GetArrayRowCount(int slot)
     {
-        var elements = GetAllArrayElements(arrayName);
+        var elements = GetAllArrayElements(slot);
         if (elements == null) return 0;
 
         var uniqueFirst = new HashSet<string>();
@@ -306,11 +308,9 @@ public class Variables
     // Return the key at a given 0-based index, in insertion order.
     // Used by ARRKEY() to loop over associative arrays with FOR/NEXT or WHILE/WEND.
     // Returns null if the array doesn't exist or the index is out of range.
-    public string? GetArrayKeyAt(string arrayName, int index)
+    public string? GetArrayKeyAt(int slot, int index)
     {
-        // string key = arrayName.ToUpperInvariant();
-
-        if (!TryResolveArray(arrayName, out var array))
+        if (!TryResolveArray(slot, out var array))
             return null;
 
         if (index < 0 || index >= array.Count)
@@ -325,40 +325,24 @@ public class Variables
     
     public void PushScope()
     {
-        _localScopes.Push(new Dictionary<string, Value>(StringComparer.Ordinal));
-        _localArrayScopes.Push(new Dictionary<string, OrderedDictionary<string, Value>>(StringComparer.Ordinal));
+        _localScopes.Push((_savedLocals.Count, _savedArrays.Count));
     }
 
     public void PopScope()
     {
-        if (_localScopes.Count > 0)
-            _localScopes.Pop();
-        if (_localArrayScopes.Count > 0)
-            _localArrayScopes.Pop();
-    }
-
-    public void SetLocal(string name, Value value)
-    {
-        if (_localScopes.Count > 0)
+        if (_localScopes.TryPop(out var start))
         {
-            _localScopes.Peek()[name] = value;
+            while (_savedLocals.Count > start.Scalars)
+            {
+                var saved = _savedLocals.Pop();
+                _locals[saved.Slot] = (saved.Depth, saved.Value);
+            }
+            while (_savedArrays.Count > start.Arrays)
+            {
+                var saved = _savedArrays.Pop();
+                _localArrays[saved.Slot] = (saved.Depth, saved.Cells);
+            }
         }
-        else
-        {
-            SetVariable(name, value);
-        }
-    }
-
-    public Value GetLocal(string name)
-    {
-        //string key = name.ToUpperInvariant();
-        
-        // Check local scope first
-        if (_localScopes.Count > 0 && _localScopes.Peek().TryGetValue(name, out Value value))
-            return value;
-        
-        // Fall back to global
-        return GetVariable(name);
     }
 
     public bool IsInLocalScope => _localScopes.Count > 0;

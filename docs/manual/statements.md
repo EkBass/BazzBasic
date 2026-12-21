@@ -1,5 +1,5 @@
 # Statements A-Z
-Action commands that perform operations. For flow control (IF, FOR, WHILE, GOTO, GOSUB) see [Control Flow](control-flow.md).
+Action commands that perform operations. For flow control (IF, FOR, WHILE, GOTO, GOSUB, BEGIN) see [Control Flow](control-flow.md).
 
 ## CLS
 Clear the screen.
@@ -108,7 +108,7 @@ PRINT "Done!"
 ```
 
 ## See Also
-- [Control Flow](control-flow.md) — IF, FOR, WHILE, GOTO, GOSUB
+- [Control Flow](control-flow.md) — IF, FOR, WHILE, GOTO, GOSUB, BEGIN
 - [Variables & Constants](variables-and-constants.md) — LET
 - [Arrays & JSON](arrays_and_json.md) — DIM
 - [Comments](comments.md) — REM and '

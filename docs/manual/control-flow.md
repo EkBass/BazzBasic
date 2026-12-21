@@ -45,6 +45,8 @@ IF key$ = KEY_ESC# THEN GOTO [menu] ELSE GOTO [continue]
 IF ready$ = 1 THEN GOSUB [start_game]
 ```
 
+A one-line IF may also appear as a statement inside a block IF part, and its `ELSE` always binds to the one-line IF itself, never to the enclosing block â for example, `IF a$ = 1 THEN IF b$ = 1 THEN x$ = 1 ELSE x$ = 2` inside a block IF runs as one statement of that block part.
+
 ## FOR Loops
 **Note:** FOR auto-declares the loop variable — no LET needed.
 
@@ -135,6 +137,28 @@ Labels are marked with square brackets:
     END
 ```
 
+### BEGIN — the entry point
+`BEGIN [label]` is a `GOTO` that may appear only **once** per program — a second `BEGIN` stops with `Error at line N: Only one BEGIN allowed per program.` Use BEGIN to point out from where the interpreter should start the execution.
+
+Practical pattern: keep the `[sub:...]` blocks at the top of the file, put `BEGIN [main]` on the first line, then the main code — the jump skips the subroutines:
+
+```vb
+BEGIN [main]
+
+[sub:greet]
+    PRINT "Hello from the subroutine!"
+RETURN
+
+[main]
+    GOSUB [sub:greet]
+    PRINT "Main program"
+    END
+```
+
+An unknown target label fails before any code runs: `Error at line N: BEGIN label [X] not found`. `BEGIN` accepts the same target forms as `GOTO` (a `[label]`, or a variable/constant holding a label name — see "Variables as GOTO/GOSUB targets" below). `BEGIN` must be at top level, not inside `DEF FN`: a `BEGIN` inside a function stops the program before anything runs with `Error at line N: BEGIN cannot be inside DEF FN.` — even when the target label is inside the same function, because a program cannot start inside a function. (Inside a loop, `BEGIN` works like `GOTO` — jumping out of a loop leaves its bookkeeping behind, see the EXIT note above.)
+
+Execution always starts at the first line of the file — `BEGIN` is a jump that fires when reached, like `GOTO`. So if `BEGIN` is not on line 1, the code above it still runs first.
+
 ## GOSUB and RETURN
 Call a subroutine and return:
 
@@ -184,8 +208,12 @@ PRINT "[jump]"
 RETURN
 ```
 
+`BEGIN` takes the same target forms as `GOTO`: `BEGIN [label]` or `BEGIN var$`.
+
+See `Examples/console/begin.bas` for a complete example.
+
 ### Function Scope and Labels
-Inside user-defined functions, GOTO and GOSUB can only jump to labels within the same function:
+Inside user-defined functions, GOTO and GOSUB can only jump to labels within the same function (`BEGIN` cannot appear inside `DEF FN` at all — it fails before anything runs: `Error at line N: BEGIN cannot be inside DEF FN.`):
 
 ```vb
 DEF FN test$(x$)

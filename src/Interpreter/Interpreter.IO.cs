@@ -93,11 +93,11 @@ public partial class Interpreter
         }
         
         // collect variable names. Can be 1 or many many more
-        var varNames = new List<string>();
+        var targets = new List<Token>();
         
         while (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_VARIABLE)
         {
-            varNames.Add(_tokens[_pos].StringValue ?? "");
+            targets.Add(_tokens[_pos]);
             _pos++;
             
             // Check comma if more variables follow
@@ -111,7 +111,7 @@ public partial class Interpreter
             }
         }
         
-        if (varNames.Count == 0)
+        if (targets.Count == 0)
         {
             Error("Expected variable after INPUT");
             return;
@@ -141,15 +141,16 @@ public partial class Interpreter
         }
         
         // Set values to variables
-        for (int i = 0; i < varNames.Count; i++)
+        for (int i = 0; i < targets.Count; i++)
         {
-            string varName = varNames[i];
+            int slot = targets[i].Slot;
+            string varName = targets[i].StringValue ?? "";
             string value = i < values.Length ? values[i] : "";
             
             // Check if variable is string type (ends with $)
             if (varName.EndsWith('$'))
             {
-                _variables.SetVariable(varName, Value.FromString(value));
+                _variables.SetVariable(slot, Value.FromString(value));
             }
             else
             {
@@ -159,11 +160,11 @@ public partial class Interpreter
                 if (double.TryParse(value, System.Globalization.NumberStyles.Any, 
                     System.Globalization.CultureInfo.InvariantCulture, out double numVal))
                 {
-                    _variables.SetVariable(varName, Value.FromNumber(numVal));
+                    _variables.SetVariable(slot, Value.FromNumber(numVal));
                 }
                 else
                 {
-                    _variables.SetVariable(varName, Value.FromString(value));
+                    _variables.SetVariable(slot, Value.FromString(value));
                 }
             }
         }
@@ -196,7 +197,7 @@ public partial class Interpreter
             return;
         }
         
-        string varName = _tokens[_pos].StringValue ?? "";
+        int slot = _tokens[_pos].Slot;
         _pos++;
         
         // Print prompt and read entire line
@@ -215,7 +216,7 @@ public partial class Interpreter
         }
         
         // Store entire line to variable (no splitting)
-        _variables.SetVariable(varName, Value.FromString(input));
+        _variables.SetVariable(slot, Value.FromString(input));
     }
 
     private void ExecuteCls()

@@ -46,7 +46,7 @@ public partial class Interpreter
         // Parameters: $ names separated by commas. DEF FN F$ and DEF FN F$() take none.
         // Anything else (a # constant, a number, a missing comma) is an error - it used
         // to be skipped silently, so DEF FN P$(a$, b#) became a 1-parameter function.
-        var parameters = new List<string>();
+        var parameters = new List<int>();
         if (Expect(TokenType.TOK_LPAREN) && !Expect(TokenType.TOK_RPAREN))
         {
             while (true)
@@ -61,7 +61,7 @@ public partial class Interpreter
                     return;
                 }
                 string paramName = _tokens[_pos].StringValue ?? "";
-                parameters.Add(paramName);
+                parameters.Add(_tokens[_pos].Slot);
                 _pos++;
 
                 if (Expect(TokenType.TOK_COMMA))
@@ -196,7 +196,7 @@ public partial class Interpreter
         for (int i = 0; i < func.Parameters.Length; i++)
         {
             Value argVal = i < args.Count ? args[i] : Value.Zero;
-            _variables.SetLocal(func.Parameters[i], argVal);
+            _variables.SetVariable(func.Parameters[i], argVal);
         }
         
         _pos = func.StartPosition;

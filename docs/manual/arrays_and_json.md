@@ -39,6 +39,8 @@ DIM scores$
 PRINT scores$(0)         ' Output: 95
 ```
 
+**Note:** a numeric index of -0 (negative zero, e.g. `INT(-0.5)`) keys as `"0"`: `m$(0, INT(-0.5))` is the same element as `m$(0, 0)`. The string key `"-0"` is a different key, case-sensitive as always.
+
 ## String Indexing (Associative Arrays)
 Use strings as keys:
 ```vb

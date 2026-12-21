@@ -10,7 +10,7 @@
 		-exe, -lib, -v, -version
 	</cli>
 	<control-flow>
-		def, dim, else, elseif, end, endif, exit, fn, for, gosub, goto, if, include, let, next, rem, return, step, then, to, wend, while
+		begin, def, dim, else, elseif, end, endif, exit, fn, for, gosub, goto, if, include, let, next, rem, return, step, then, to, wend, while
 	</control-flow>
 	<io>
 		<!-- "line input" is a two-word statement (reads a full line including spaces). "input" (console input) and "line" (graphics draw) are also used independently of it. -->

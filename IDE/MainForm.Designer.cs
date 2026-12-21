@@ -92,6 +92,7 @@ partial class MainForm
     private StatusStrip statusStrip             = null!;
     private ToolStripStatusLabel statusLabel    = null!;
     private ToolStripStatusLabel positionLabel  = null!;
+    private ToolStripComboBox   lexerComboBox          = null!;
 
     protected override void Dispose(bool disposing)
     {
@@ -303,6 +304,7 @@ partial class MainForm
                 UpdatePositionLabel();
             }
             RefreshCodeTree();
+            UpdateLexerComboBox();
         };
 
         // Tree View: DEF FN functions and [labels] of the active tab
@@ -335,6 +337,17 @@ partial class MainForm
         statusLabel = new ToolStripStatusLabel("Ready") { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
         positionLabel = new ToolStripStatusLabel("Ln 1, Col 1");
         statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel, positionLabel });
+
+        // Lexer of the active tab (D189): Text = no lexer, then BazzBasic / Markdown / json
+        lexerComboBox = new ToolStripComboBox("lexerComboBox")
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            FlatStyle = FlatStyle.System
+        };
+        lexerComboBox.Items.AddRange(new object[] { "Text", "BazzBasic", "Markdown", "json" });
+        lexerComboBox.SelectedIndex = 1;   // BazzBasic (NewFile/Untitled default); handler guards on no-tab
+        lexerComboBox.SelectedIndexChanged += (s, e) => LexerComboBox_Changed();
+        statusStrip.Items.Add(lexerComboBox);
         
         // Layout
         this.MainMenuStrip = menuStrip;

@@ -44,8 +44,8 @@ public partial class Interpreter
                 return;
             }
 
-            string arrName = _tokens[_pos].StringValue ?? "";
-            _variables.DimArray(arrName);
+            int slot = ArrayArgumentSlot(_tokens[_pos]);
+            _variables.DimArray(slot);
             _pos++;
 
             if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_LPAREN)
@@ -62,8 +62,8 @@ public partial class Interpreter
                 if (_hasError) return;
 
                 // key=value lines fill named keys, anything else goes to key "0"
-                if (!TryPopulateArrayFromKeyValue(arrName, val.AsString()))
-                    _variables.SetArrayElement(arrName, "0", val);
+                if (!TryPopulateArrayFromKeyValue(slot, val.AsString()))
+                    _variables.SetArrayElement(slot, "0", val);
             }
 
             if (IsEndOfStatement() || _tokens[_pos].Type == TokenType.TOK_ELSE)
@@ -71,7 +71,7 @@ public partial class Interpreter
 
             if (_tokens[_pos].Type != TokenType.TOK_COMMA)
             {
-                Error($"DIM: expected ',' or end of statement after {arrName}, got {DescribeToken(_tokens[_pos])}");
+                Error($"DIM: expected ',' or end of statement after {_variables.ArrayName(slot)}, got {DescribeToken(_tokens[_pos])}");
                 return;
             }
             _pos++; // skip ','
@@ -101,7 +101,7 @@ public partial class Interpreter
 
     // Parse "key=value\nkey=value\n..." string into array elements.
     // Returns true if content looked like key=value format.
-    private bool TryPopulateArrayFromKeyValue(string arrName, string content)
+    private bool TryPopulateArrayFromKeyValue(int slot, string content)
     {
         var rawLines = content.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         if (rawLines.Length == 0) return false;
@@ -130,9 +130,9 @@ public partial class Interpreter
             // Store as number if possible, otherwise as string
             if (double.TryParse(value, System.Globalization.NumberStyles.Any,
                 System.Globalization.CultureInfo.InvariantCulture, out double num))
-                _variables.SetArrayElement(arrName, key, Value.FromNumber(num));
+                _variables.SetArrayElement(slot, key, Value.FromNumber(num));
             else
-                _variables.SetArrayElement(arrName, key, Value.FromString(value));
+                _variables.SetArrayElement(slot, key, Value.FromString(value));
         }
         return true;
     }
@@ -148,7 +148,7 @@ public partial class Interpreter
             return;
         }
         
-        string arrName = _tokens[_pos].StringValue ?? "";
+        int slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         
         if (!Expect(TokenType.TOK_LPAREN))
@@ -157,19 +157,18 @@ public partial class Interpreter
             return;
         }
         
-        List<string> indices = ReadArrayIndices();      // consumes the ')'
+        string key = ReadArrayKey(out bool hasIndex);
         if (_hasError) return;                          // never delete on a half-parsed statement
 
-        if (indices.Count == 0)                         // DELKEY arr$() must not silently delete key ""
+        if (!hasIndex)                         // DELKEY arr$() must not silently delete key ""
         {
             Error("DELKEY needs a key, e.g. DELKEY arr$(key)");
             return;
         }
 
-        string key = string.Join(",", indices);
         try
         {
-            _variables.DeleteKey(arrName, key);         // missing key: no-op; unknown array: throws
+            _variables.DeleteKey(slot, key);         // missing key: no-op; unknown array: throws
         }
         catch (InvalidOperationException ex)
         {
@@ -188,16 +187,16 @@ public partial class Interpreter
             return;
         }
         
-        string arrName = _tokens[_pos].StringValue ?? "";
+        int slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         
-        if (!_variables.ArrayExists(arrName))
+        if (!_variables.ArrayExists(slot))
         {
-            Error($"Array not found: {arrName}");
+            Error($"Array not found: {_variables.ArrayName(slot)}");
             return;
         }
         
-        _variables.DeleteArray(arrName);
+        _variables.DeleteArray(slot);
     }
 
     // Merge two arrays into a destination array.
@@ -212,7 +211,7 @@ public partial class Interpreter
             Error("JOIN: expected destination array name");
             return;
         }
-        string destName = _tokens[_pos].StringValue ?? "";
+        int destSlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
 
         if (_pos >= _tokens.Count || _tokens[_pos].Type != TokenType.TOK_COMMA)
@@ -227,7 +226,7 @@ public partial class Interpreter
             Error("JOIN: expected first source array name");
             return;
         }
-        string src1Name = _tokens[_pos].StringValue ?? "";
+        int src1Slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
 
         if (_pos >= _tokens.Count || _tokens[_pos].Type != TokenType.TOK_COMMA)
@@ -242,33 +241,64 @@ public partial class Interpreter
             Error("JOIN: expected second source array name");
             return;
         }
-        string src2Name = _tokens[_pos].StringValue ?? "";
+        int src2Slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
 
-        var src1 = _variables.GetAllArrayElements(src1Name);
-        var src2 = _variables.GetAllArrayElements(src2Name);
+        var src1 = _variables.GetAllArrayElements(src1Slot);
+        var src2 = _variables.GetAllArrayElements(src2Slot);
 
-        if (src1 == null) { Error($"JOIN: array not found: {src1Name}"); return; }
-        if (src2 == null) { Error($"JOIN: array not found: {src2Name}"); return; }
+        if (src1 == null) { Error($"JOIN: array not found: {_variables.ArrayName(src1Slot)}"); return; }
+        if (src2 == null) { Error($"JOIN: array not found: {_variables.ArrayName(src2Slot)}"); return; }
 
-        if (!_variables.ArrayExists(destName))
-            _variables.DeclareArray(destName);
+        if (!_variables.ArrayExists(destSlot))
+            _variables.DeclareArray(destSlot);
 
         foreach (var kvp in src1)
-            _variables.SetArrayElement(destName, kvp.Key, kvp.Value);
+            _variables.SetArrayElement(destSlot, kvp.Key, kvp.Value);
 
         foreach (var kvp in src2)
-            _variables.SetArrayElement(destName, kvp.Key, kvp.Value);
+            _variables.SetArrayElement(destSlot, kvp.Key, kvp.Value);
     }
 
-    // Read the index list of an element reference arr$(i, j, ...).
-    // The caller has consumed the '(' after the array name; this reads up to and
-    // including the closing ')'. Same rules as element read (Interpreter.Expression.cs)
-    // and write (ExecuteArrayAssignment): every index is EvaluateExpression().AsString(),
-    // stray commas are skipped. The caller joins the list with "," to get the key.
-    private List<string> ReadArrayIndices()
+    // Cache only small exact nonnegative integers. Numeric -0 maps to "0",
+    // while string keys such as "-0", "01" and the empty string stay verbatim.
+    private string?[]? _integerKeys;
+    private const int IntegerKeyLimit = 4096;
+
+    private string ArrayIndexKey(Value index)
     {
-        var indices = new List<string>();
+        if (index.Type == BazzValueType.String)
+            return index.AsString();
+
+        double number = index.NumValue;
+        if (number >= 0 && number < IntegerKeyLimit && number == (int)number)
+        {
+            _integerKeys ??= new string?[IntegerKeyLimit];
+            int i = (int)number;
+            return _integerKeys[i] ??= i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return index.AsString();
+    }
+
+    // A single literal or name before a delimiter cannot have a trailing operator.
+    // Keep the normal expression parser for calls, nested arrays and arithmetic.
+    private Value ReadIndexValue()
+    {
+        if (_pos + 1 < _tokens.Count &&
+            _tokens[_pos + 1].Type is TokenType.TOK_COMMA or TokenType.TOK_RPAREN &&
+            _tokens[_pos].Type is TokenType.TOK_NUMBER or TokenType.TOK_STRING
+                or TokenType.TOK_VARIABLE or TokenType.TOK_CONSTANT)
+            return EvaluatePrimary();
+
+        return EvaluateExpression();
+    }
+
+    // Consume through the closing parenthesis. Evaluate each expression once,
+    // left to right. Keep arr$() distinct from arr$("") and skip stray commas.
+    private string ReadArrayKey(out bool hasIndex)
+    {
+        string? first = null, second = null;
+        List<string>? parts = null;
         while (_pos < _tokens.Count && !_hasError && _tokens[_pos].Type != TokenType.TOK_RPAREN)
         {
             if (_tokens[_pos].Type == TokenType.TOK_COMMA)
@@ -276,14 +306,23 @@ public partial class Interpreter
                 _pos++;
                 continue;
             }
-            Value idx = EvaluateExpression();
-            indices.Add(idx.AsString());
 
-            if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
-                _pos++;
+            string part = ArrayIndexKey(ReadIndexValue());
+            if (first == null)
+                first = part;
+            else if (second == null)
+                second = part;
+            else
+            {
+                parts ??= [first, second];
+                parts.Add(part);
+            }
         }
         Require(TokenType.TOK_RPAREN);
-        return indices;
+        hasIndex = first != null;
+        if (parts != null)
+            return string.Join(",", parts);
+        return second == null ? first ?? "" : string.Concat(first, ",", second);
     }
 
     // Check if a specific key exists in an array
@@ -300,23 +339,22 @@ public partial class Interpreter
             return Value.Zero;
         }
         
-        string arrName = _tokens[_pos].StringValue ?? "";
+        int slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
         
         Require(TokenType.TOK_LPAREN);
         if (_hasError) return Value.Zero;
-        List<string> indices = ReadArrayIndices();      // consumes the inner ')'
+        string key = ReadArrayKey(out bool hasIndex);
         Require(TokenType.TOK_RPAREN);                  // outer ')'
         if (_hasError) return Value.Zero;
 
-        if (indices.Count == 0)                         // HASKEY(arr$()) must stay an error, not a silent 0
+        if (!hasIndex)                         // HASKEY(arr$()) must stay an error, not a silent 0
         {
             Error("HASKEY needs a key, e.g. HASKEY(arr$(key))");
             return Value.Zero;
         }
 
-        string key = string.Join(",", indices);
-        return Value.FromNumber(_variables.HasKey(arrName, key) ? 1 : 0);
+        return Value.FromNumber(_variables.HasKey(slot, key) ? 1 : 0);
     }
 
     // Return number of unique first-dimension rows in a 2D array
@@ -331,14 +369,14 @@ public partial class Interpreter
             Error("ROWCOUNT: expected array name");
             return Value.Zero;
         }
-        string arrName = _tokens[_pos].StringValue ?? "";
+        int slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
 
         Require(TokenType.TOK_LPAREN);  // inner (
         Require(TokenType.TOK_RPAREN);  // inner )
         Require(TokenType.TOK_RPAREN);  // outer )
 
-        return Value.FromNumber(_variables.GetArrayRowCount(arrName));
+        return Value.FromNumber(_variables.GetArrayRowCount(slot));
     }
 
     // Return the key at a given 0-based index in insertion order.
@@ -354,7 +392,7 @@ public partial class Interpreter
             Error("ARRKEY: expected array name");
             return Value.Empty;
         }
-        string arrName = _tokens[_pos].StringValue ?? "";
+        int slot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
 
         Require(TokenType.TOK_LPAREN);  // inner (
@@ -365,10 +403,10 @@ public partial class Interpreter
 
         Require(TokenType.TOK_RPAREN);  // outer )
 
-        string? key = _variables.GetArrayKeyAt(arrName, index);
+        string? key = _variables.GetArrayKeyAt(slot, index);
         if (key == null)
         {
-            Error($"ARRKEY: index {index} out of range for array {arrName}");
+            Error($"ARRKEY: index {index} out of range for array {_variables.ArrayName(slot)}");
             return Value.Empty;
         }
         return Value.FromString(key);

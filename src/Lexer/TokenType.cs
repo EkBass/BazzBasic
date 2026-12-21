@@ -49,6 +49,7 @@ public enum TokenType
     TOK_WEND                = 21,
     TOK_WHILE               = 22,
     TOK_EXIT                = 23,   // EXIT WHILE / EXIT FOR (1.6)
+    TOK_BEGIN               = 24,   // BEGIN [label] - like GOTO, but only once per program (1.9)
 
     // ========================================================================
     // I/O Keywords 51 - 100
@@ -105,6 +106,9 @@ public enum TokenType
     TOK_ASXML               = 141,      // XML light model (6.11.2026)
     TOK_LOADXML             = 142,
     TOK_SAVEXML             = 143,
+    TOK_OPENPIPE            = 144,      // Named pipe mailbox (28.11.2026)
+    TOK_READPIPE            = 145,
+    TOK_CLOSEPIPE           = 146,
 
     // ========================================================================
     // Sound Keywords 151 - 200

@@ -24,6 +24,7 @@ public class Lexer(string source, SourceMap? sourceMap = null)
     {
         // Control flow
         // Before 1.0, adjust these alphabetically
+        ["BEGIN"]       = TokenType.TOK_BEGIN,
         ["DEF"]         = TokenType.TOK_DEF,
         ["DIM"]         = TokenType.TOK_DIM,
         ["ELSE"]        = TokenType.TOK_ELSE,
@@ -98,6 +99,9 @@ public class Lexer(string source, SourceMap? sourceMap = null)
         ["ASXML"]           = TokenType.TOK_ASXML,
         ["LOADXML"]         = TokenType.TOK_LOADXML,
         ["SAVEXML"]         = TokenType.TOK_SAVEXML,
+        ["OPENPIPE"]        = TokenType.TOK_OPENPIPE,
+        ["READPIPE"]        = TokenType.TOK_READPIPE,
+        ["CLOSEPIPE"]       = TokenType.TOK_CLOSEPIPE,
 
         // Sound
         ["LOADSOUND"]       = TokenType.TOK_LOADSOUND,

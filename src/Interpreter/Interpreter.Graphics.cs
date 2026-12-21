@@ -667,7 +667,7 @@ public partial class Interpreter
         if (_pos >= _tokens.Count || _tokens[_pos].Type != TokenType.TOK_VARIABLE)
             Error("LOADSHEET: expected array variable name as first parameter.");
 
-        string arrayName = _tokens[_pos].StringValue ?? "";
+        int arraySlot = ArrayArgumentSlot(_tokens[_pos]);
         _pos++;
 
         Require(TokenType.TOK_COMMA);
@@ -679,8 +679,8 @@ public partial class Interpreter
         if (!Path.IsPathRooted(filepath))
             filepath = Path.Combine(_fileManager.RootPath, filepath);
 
-        if (!_variables.ArrayExists(arrayName))
-            Error($"LOADSHEET: array '{arrayName}' not declared. Use DIM first.");
+        if (!_variables.ArrayExists(arraySlot))
+            Error($"LOADSHEET: array '{_variables.ArrayName(arraySlot)}' not declared. Use DIM first.");
 
         if (!Graphics.Graphics.IsInitialized)
             Error("LOADSHEET: graphics mode not initialized. Use SCREEN first.");
@@ -691,7 +691,7 @@ public partial class Interpreter
                 spriteW, spriteH, filepath, Graphics.Graphics.Renderer);
 
             for (int i = 0; i < ids.Count; i++)
-                _variables.SetArrayElement(arrayName, i.ToString(), Value.FromString(ids[i]));
+                _variables.SetArrayElement(arraySlot, i.ToString(), Value.FromString(ids[i]));
         }
         catch (Exception ex)
         {

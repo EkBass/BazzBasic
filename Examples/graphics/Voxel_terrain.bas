@@ -105,15 +105,15 @@
         GOSUB [sub:updateCamera]
 
         SCREENLOCK ON
-        LINE (0, 0)-(SCREEN_W#, horizon$ - 30), SKY_TOP#, BF
-        LINE (0, horizon$ - 30)-(SCREEN_W#, horizon$), SKY_BOT#, BF
-        LINE (0, horizon$)-(SCREEN_W#, SCREEN_H#), GROUND#, BF
+			LINE (0, 0)-(SCREEN_W#, horizon$ - 30), SKY_TOP#, BF
+			LINE (0, horizon$ - 30)-(SCREEN_W#, horizon$), SKY_BOT#, BF
+			LINE (0, horizon$)-(SCREEN_W#, SCREEN_H#), GROUND#, BF
 
-        renderStart$ = TICKS
-        GOSUB [sub:renderVoxel]
-        renderSum$ += TICKS - renderStart$
+			renderStart$ = TICKS
+			GOSUB [sub:renderVoxel]
+			renderSum$ += TICKS - renderStart$
 
-        GOSUB [sub:drawHUD]
+			GOSUB [sub:drawHUD]
         SCREENLOCK OFF              ' VSync paces the loop — no SLEEP needed
 
         GOSUB [sub:updateFps]

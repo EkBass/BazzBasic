@@ -184,6 +184,8 @@ PRINT INT(3.7)     ' Output: 3
 PRINT INT(-3.7)    ' Output: -3
 ```
 
+**Note:** INT truncates toward zero, so INT of a negative fraction between -1 and 0 (e.g. `INT(-0.5)`) yields negative zero, which prints as `-0` and compares equal to 0 (`-0 = 0` is TRUE, `-0 < 0` is FALSE). Use `FLOOR` for floor semantics.
+
 ### LERP(start, end, t)
 Linear interpolation between two values. Returns a value between *start* and *end* based on parameter *t* (0.0 to 1.0).
 
