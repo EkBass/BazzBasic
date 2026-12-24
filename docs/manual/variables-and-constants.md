@@ -194,7 +194,7 @@ PRINT GRAV_E#   ' Output: 9.80665
 
 **Colors:**
 
-| Constant | Value (ARGB) | RGB |
+| Constant | Numeric value | RGB |
 |----------|--------------|-----|
 | `BLACK#` | 0xFF000000 | (0, 0, 0) |
 | `WHITE#` | 0xFFFFFFFF | (255, 255, 255) |
@@ -206,9 +206,9 @@ PRINT GRAV_E#   ' Output: 9.80665
 | `MAGENTA#` | 0xFFFF00FF | (255, 0, 255) |
 | `GRAY#` | 0xFF808080 | (128, 128, 128) |
 | `ORANGE#` | 0xFFFFA500 | (255, 165, 0) |
-| `TRANSPARENT#` | 0x00000000 | (0, 0, 0, alpha 0) |
+| `TRANSPARENT#` | 4294967296 (2.0) | (0, 0, 0, alpha 0) |
 
-Use them as the `color` parameter of drawing commands (`PSET`, `LINE`, `CIRCLE`, `PAINT`, `DRAWSTRING`, `LOADSHAPE`) — like `RGB(r, g, b)` values they are 32-bit ARGB. `COLOR` (console text colors) still takes a palette index 0–15 only. Since 1.8.
+Use these constants with drawing commands. In 2.0, `TRANSPARENT#` equals `RGB(0, 0, 0, 0)`. Numeric `0` selects palette black. `COLOR` takes a palette index from 0 to 15.
 
 ```vb
 SCREEN 320, 200

@@ -1,8 +1,14 @@
 # Installation
 
-## Download binary
-- Download BazzBasic binary from [GitHub Releases](https://github.com/EkBass/BazzBasic/releases).
-- Extract the _".zip"_ package to a folder of your choice.
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/EkBass/BazzBasic/releases/latest) and extract it to a folder of your choice. Keep the folder structure intact. The release includes the .NET runtime, so you can start without installing the .NET SDK.
+
+## Run your first program
+
+1. Open `BazzBasic-IDE.exe` in the extracted folder.
+2. Open `Examples/console/begin.bas` or create a new file containing `PRINT "Hello, world!"` and save it as `hello.bas`.
+3. Press **F5** to run the saved program.
+
+The IDE uses `BazzBasic.exe` from the same folder by default. See [IDE Usage](ide-usage.md) to select a different interpreter.
 
 ## What's in the package
 
@@ -20,35 +26,31 @@ Keep the files together in the same folder.
 
 If you only use another editor or the command line, you can leave out _BazzBasic-IDE.exe_ and the _runtimes_ folder.
 
-## Firewall issues
-Since BazzBasic is built around .NET 10 and it is still a fairly recent project, Windows Firewall or third-party security programs may give a warning about it the first time you use it.
+## Use another editor
 
-However, by switching to the GitHub release and providing the correct metadata during the compilation phase, these warnings can be reduced in the future.
+The 2.0 development package includes syntax highlighting for five external editors. Start in the `extras` folder.
 
-The truth is, however, that open source projects that use .NET platforms will always suffer from this problem to some extent.
+| Editor | How to enable highlighting |
+|--------|----------------------------|
+| Visual Studio Code or VSCodium | Open Extensions with **Ctrl+Shift+X**, choose **Install from VSIX...** from the menu and select the BazzBasic `.vsix` file. |
+| Visual Studio Community 2026 | Copy `VisualStudio\BazzBasic` into `%USERPROFILE%\.vs\Extensions`. Create the destination folder if necessary, then reopen your `.bas` file. |
+| Notepad++ | Import `BazzBasic.udl.xml` under **Language → User Defined Language → Define your language**. Restart the editor. |
+| Geany | Copy `filetypes.BazzBasic.conf` to Geany's `data\filedefs` folder and restart Geany. |
 
-## Run BazzBasic IDE
-- Browse to folder where you extracted BazzBasic.
-- Double-click _BazzBasic-IDE.exe_. Double-clicking _BazzBasic.exe_ opens the IDE too.
-- The IDE which comes with BazzBasic is very basic and simple.
+VS Code and VSCodium also include five snippets. Press **Ctrl+Space** to select one. If another BASIC dialect opens by default, select **BazzBasic** in the status bar.
 
-In order you to run your BazzBasic code with the IDE, you must save your file first and then press _F5_ to run it.
+See `extras/readme.md` in your download for details. To run a program from another editor, configure its run command to call `BazzBasic.exe` with the path to your saved `.bas` file.
 
-The IDE runs your programs with _BazzBasic.exe_ from its own folder. See [IDE Usage](ide-usage.md) for how to use another copy.
+## Use PowerShell
 
-## Use external IDE
-- BazzBasic syntax highlighting is also available for _notepad++_, _Geany_ and _Visual Studio Code_.
-- Get config files for syntax support from [here](https://github.com/EkBass/BazzBasic/tree/main/extras).
-- Adjust your editor to launch _bazzbasic.exe <filename.bas>_
+Open PowerShell in the extracted BazzBasic folder and try the example below.
 
-## Use with terminal
-- _bazzbasic.exe_ without arguments opens the IDE (_BazzBasic-IDE.exe_ in the same folder). If the IDE is not there, it shows the command line usage.
-- _bazzbasic.exe <filename.bas>_ runs your BazzBasic code
-- _bazzbasic.exe -exe <filename.bas>_ generates an executable from _filename.bas_
-- _bazzbasic.exe -lib <filename.bas>_ generates a tokenized library from _filename.bas_
-- More options: [More CLI features](cli_features.md)
+~~~powershell
+.\BazzBasic.exe ".\Examples\console\begin.bas"
+~~~
 
-## Source
-- BazzBasic source code is released under **MIT license** and it is available at [github](https://github.com/EkBass/BazzBasic/tree/main)
-- Repository is a _Visual Studio 2026_ solution with two projects: _BazzBasic.csproj_ (interpreter) and _IDE\BazzBasic-IDE.csproj_ (IDE).
-- _build.bat_ builds both into _bin\Release\net10.0-windows\win-x64\publish_.
+Run `.\BazzBasic.exe` without arguments to open the IDE or display command-line help if the IDE is absent. Use `-exe` to [package a program](packaging.md) or `-lib` to [create a library](libraries.md). See [More CLI features](cli_features.md) for other options.
+
+## Build from source
+
+To build the interpreter and IDE yourself, install the .NET 10 SDK and follow the [Windows x64 build instructions](https://github.com/EkBass/BazzBasic#build-from-source-on-windows-x64). The source is available under the MIT license.

@@ -2,6 +2,8 @@
 
 BazzBasic can package your BASIC program into a standalone .exe file.
 
+In 2.0, packaging records the exact source length. Programs larger than 1 MiB and source containing the old package marker are supported. Rebuild existing executables from their BASIC source to use the new format.
+
 ### Usage
 
 ```
@@ -12,7 +14,7 @@ This creates *yourprogram.exe* in the same folder as the .bas file. In the IDE, 
 
 ### Size
 
-The packaged exe is a copy of the BazzBasic interpreter with your program inside, so it is about **15 MB** regardless of how short your program is.
+A packaged program contains `BazzBasic.exe` plus the merged UTF-8 source and a small footer. With the Windows x64 interpreter from the 2.0 development build, a short program produces an executable of about **17 MB**. Larger programs grow with the amount of source code included. External DLLs and assets are separate.
 
 > Before version 1.6 the interpreter and the IDE were the same program, and packaged programs were about 111 MB. Since 1.6 the IDE is a separate program and is not included in your packaged exe.
 

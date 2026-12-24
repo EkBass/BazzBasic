@@ -1,5 +1,5 @@
 # BazzBasic
-BazzBasic is a BASIC interpreter built to work with the [.NET 10](https://dotnet.microsoft.com/en-us) Framework.
+BazzBasic is a BASIC interpreter for Windows x64 built with .NET 10. The [release ZIP](https://github.com/EkBass/BazzBasic/releases/latest) includes the runtime and a separate editor.
 
 It supports many of the features of [BASIC interpreters](https://en.wikipedia.org/wiki/BASIC_interpreter) from the 80s, but also offers something modern.
 
@@ -10,13 +10,13 @@ BazzBasic is released under the [open source MIT license](https://github.com/EkB
 
 Its source code is available and visible to everyone in the project's [GitHub repository](https://github.com/EkBass/BazzBasic).
 
-Currently, the development work is done in the Windows 11 operating system, but with quite a bit of effort it can also be translated to Linux or MacOS.
+The project is developed on Windows 11. See [Installation](installation.md) for setup instructions and supported editors.
 
 ## Offline Manual
 
 You can download this manual in HTML format to your own computer.
 
-Download [BazzBasic-Manual-HTML.zip](https://github.com/EkBass/BazzBasic/blob/main/docs/BazzBasic-Manual-HTML.zip)
+Download [BazzBasic-Manual-HTML.zip](https://ekbass.github.io/BazzBasic/BazzBasic-Manual-HTML.zip)
 
 ## Main functionalities
 Most familiar BASIC features work either completely or almost completely as users of traditional BASIC languages ​​are used to using them.
@@ -88,11 +88,10 @@ See [Arrays](arrays_and_json.md)
 - [Example programs on GitHub](https://github.com/EkBass/BazzBasic/tree/main/Examples)
 - [BazzBasic Homepage](https://ekbass.github.io/BazzBasic/)
 
-## BazzBasic size
-Currently, BazzBasic requires about 70 megabytes + SDL2.dll
+## How large is a BazzBasic program?
 
-_PublishTrimmed=true_ would reduce its size, but thorough testing is needed first.
+The trimmed Windows x64 interpreter (`BazzBasic.exe`) is about **17 MB** in the 2.0 development build. It includes the .NET runtime it needs. The exact size varies by build.
 
-BazzBasic includes .NET 10 assemblies during compilation, which affects the file size.
+When you package a program with `-exe`, its size starts at the size of the interpreter. BazzBasic adds your source code, including any included `.bas` files, and a small amount of packaging data. The IDE is a separate application. Distribute any required SDL libraries and assets alongside your program.
 
-.NET 10, although a bit bulky, still offers compatibility far into the future.,
+See [Creating standalone executables](packaging.md) for the files to distribute.

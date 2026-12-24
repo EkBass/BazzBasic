@@ -1,7 +1,12 @@
 ## Color Functions
 
-### RGB(r, g, b)
-Creates a color value from red, green, and blue components (0-255 each).
+### RGB(r, g, b[, opacity])
+
+`RGB(r, g, b[, opacity])` takes red, green and blue components from 0 to 255. In 2.0 the optional fourth argument sets opacity as a percentage. Use 0 for fully transparent, 100 for fully opaque (the default), or a decimal such as 37.5. Values outside this range are clamped to 0 or 100.
+
+For example, `RGB(255, 0, 0, 50)` draws red at half opacity. Use it with `PSET`, `LINE` (including `B` and `BF`), `CIRCLE`, `PAINT`, `DRAWSTRING` or `LOADSHAPE`. `POINT` reads the resulting RGB color after blending. `COLOR` accepts only palette indices 0–15.
+
+In 2.0, `TRANSPARENT#` equals `RGB(0, 0, 0, 0)` (4294967296). The number `0` selects palette black. Use the named constant for transparency.
 
 ```vb
 LET red$ = RGB(255, 0, 0)

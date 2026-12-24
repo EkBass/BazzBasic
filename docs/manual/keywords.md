@@ -24,7 +24,7 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `INCLUDE` | Insert source file or library |
 | `LET` | Declare variable or constant |
 | `NEXT` | End FOR loop |
-| `PRINT` | Output to screen |
+| `PRINT` | Print console text. Prefer `DRAWSTRING` in graphics mode |
 | `REM` | Comment (also `'`) |
 | `RETURN` | Return from GOSUB or DEF FN |
 | `STEP` | Loop increment in FOR |
@@ -72,7 +72,7 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `POINT` | Read pixel color |
 | `PSET` | Draw single pixel |
 | `REMOVESHAPE` | Delete shape and free memory |
-| `RGB` | Create color value from R, G, B components |
+| `RGB` | `RGB(r, g, b[, opacity])` with optional opacity from 0 to 100% in 2.0 |
 | `ROTATESHAPE` | Rotate shape (absolute degrees) |
 | `SAVESCREEN` | Save the graphics screen as a PNG file |
 | `SCALESHAPE` | Scale shape |
@@ -104,7 +104,7 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `FILELIST` | Fill array with file names in a folder, return count: `FILELIST(arr$, path$ [, pattern$])`; `*`/`?` wildcards |
 | `FILEREAD` | Read file as string or key=value array |
 | `FILEWRITE` | Write string or array to file |
-| `SHELL` | Run system command, returns output |
+| `SHELL` | Return standard output or `""` on timeout (default 5000 ms) |
 
 ---
 
@@ -299,7 +299,7 @@ These are auto-initialized at startup — no `LET` required.
 | `MAGENTA#` | 0xFFFF00FF (255, 0, 255) |
 | `GRAY#` | 0xFF808080 (128, 128, 128) |
 | `ORANGE#` | 0xFFFFA500 (255, 165, 0) |
-| `TRANSPARENT#` | 0x00000000 (0, 0, 0, alpha 0) |
+| `TRANSPARENT#` | 4294967296 in 2.0, equivalent to `RGB(0, 0, 0, 0)` |
 
 ### Keyboard constants
 `KEY_UP#` `KEY_DOWN#` `KEY_LEFT#` `KEY_RIGHT#`  

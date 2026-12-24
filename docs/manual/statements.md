@@ -61,7 +61,10 @@ PRINT "Positioned text"
 ```
 
 ## PRINT
-Output text and values to the screen.
+Use `PRINT` for console output and `DRAWSTRING` for text in a graphics window. `DRAWSTRING` supports the characters in the selected TrueType font.
+
+In graphics mode, `PRINT` uses SDL to draw 8×8 cells, including their background. It uses character codes 0–255 directly as bitmap font positions, without converting Unicode to CP437. For example, `ä` appears as `Σ`, while `π` and `€` appear as spaces. Reaching the bottom of the window clears the screen when the cursor advances past the last row.
+
 ```vb
 PRINT "Hello, World!"
 PRINT 42
@@ -87,8 +90,7 @@ PRINT "Line1\nLine2"
 ```
 
 ## SHELL
-Sends a command to the system command interpreter.  
-Optional *timeout* parameter in milliseconds (default: 5000).
+`SHELL(command$[, timeout])` returns standard output. Use `2>&1` to include standard error. The timeout is in milliseconds and defaults to 5000 if omitted or nonpositive. In 2.0, when the timeout expires, BazzBasic returns `""` and attempts to stop the process and its descendants.
 
 ```vb
 LET a$ = SHELL("dir *.txt")

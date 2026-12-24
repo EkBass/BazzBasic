@@ -1,5 +1,8 @@
 ## Screen Control
 
+In 2.0 the graphics window continues to process events during `HTTPGET`, `HTTPPOST`, remote `LOADIMAGE`, `SHELL`, `SOUNDONCEWAIT`, `SLEEP` and `GETREQUEST`. Closing the window stops the program. A server may still act on a POST request it has already received.
+
+
 
 ### SCREEN - Initialize Graphics Mode
 Initialize SDL2 graphics window with specified resolution and title.
@@ -270,8 +273,14 @@ If your game runs at 30 FPS instead of 60 FPS with VSync enabled:
 Every drawing command in this section (`PSET`, `LINE`, `CIRCLE`, `PAINT`, `DRAWSTRING`, `LOADSHAPE`) accepts a `color` parameter that can be either:
 
 - **A palette index 0–15** — the classic 16-color EGA/VGA palette (`0` = black, `15` = white, etc.)
-- **An `RGB(r, g, b)` value** — any of the 16 million colors, each channel `0–255`
-- **A built-in color constant** — `BLACK#` … `TRANSPARENT#` are 32-bit ARGB values (since 1.8), e.g. `RED#` = 0xFFFF0000 = RGB(255, 0, 0)
+- **An `RGB` value** with optional opacity, for example `RGB(255, 0, 0, 50)`
+- **A built-in color constant** such as `RED#`. It draws the same color as `RGB(255, 0, 0)`, but the numeric values differ.
+
+`RGB(r, g, b[, opacity])` takes red, green and blue components from 0 to 255. In 2.0 the optional fourth argument sets opacity as a percentage. Use 0 for fully transparent, 100 for fully opaque (the default), or a decimal such as 37.5. Values outside this range are clamped to 0 or 100.
+
+For example, `RGB(255, 0, 0, 50)` draws red at half opacity. Use it with `PSET`, `LINE` (including `B` and `BF`), `CIRCLE`, `PAINT`, `DRAWSTRING` or `LOADSHAPE`. `POINT` reads the resulting RGB color after blending. `COLOR` accepts only palette indices 0–15.
+
+In 2.0, `TRANSPARENT#` equals `RGB(0, 0, 0, 0)` (4294967296). The number `0` selects palette black. Use the named constant for transparency.
 
 You can mix and match freely:
 
@@ -343,7 +352,7 @@ CIRCLE (320, 240), 50, orange$
 ```
 
 ### POINT - Read pixel color from screen
-Returns a RGP color value from certain point of the screen.
+Returns the final RGB color of the pixel after blending.
 ```vb
 LET c$ = POINT(100, 100)
 ```
@@ -382,7 +391,11 @@ DRAWSTRING "Hello!", 100, 200, RGB(255, 255, 255)
 LOADFONT
 ```
 
-`DRAWSTRING` positions text by its **top-left corner**. Prefer it over `PRINT` in graphics mode — `PRINT` bypasses the SDL2 rendering pipeline and causes flickering at higher frame rates.
+`DRAWSTRING` positions text by its **top-left corner**.
+
+Use `PRINT` for console output and `DRAWSTRING` for text in a graphics window. `DRAWSTRING` supports the characters in the selected TrueType font.
+
+In graphics mode, `PRINT` uses SDL to draw 8×8 cells, including their background. It uses character codes 0–255 directly as bitmap font positions, without converting Unicode to CP437. For example, `ä` appears as `Σ`, while `π` and `€` appear as spaces. Reaching the bottom of the window clears the screen when the cursor advances past the last row.
 
 #### Fonts
 
