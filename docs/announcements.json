@@ -1,5 +1,11 @@
 [
   {
+    "title": "BazzBasic 2.0",
+    "url": "https://github.com/EkBass/BazzBasic/discussions/91",
+    "createdAt": "2026-12-26T14:48:54Z",
+    "author": "EkBass"
+  },
+  {
     "title": "BazzBasic 1.9 is out for Windows x64!",
     "url": "https://github.com/EkBass/BazzBasic/discussions/90",
     "createdAt": "2026-12-21T08:20:15Z",
@@ -159,12 +165,6 @@
     "title": "RGB Vision - Jam for All BASIC Dialects (#7) released as open source",
     "url": "https://github.com/EkBass/BazzBasic/discussions/37",
     "createdAt": "2026-04-01T10:19:05Z",
-    "author": "EkBass"
-  },
-  {
-    "title": "Manual updates & changes",
-    "url": "https://github.com/EkBass/BazzBasic/discussions/35",
-    "createdAt": "2026-03-26T18:42:27Z",
     "author": "EkBass"
   }
 ]
