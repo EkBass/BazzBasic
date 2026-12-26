@@ -1,13 +1,31 @@
-<Project>
+<Project InitialTargets="ValidateBazzBasicVersion">
   <!-- Shared by BazzBasic.csproj (interpreter) and IDE\BazzBasic-IDE.csproj.
        Display version shown to users is AppInfo.Version in src\Version.cs. -->
   <PropertyGroup>
-    <Version>1.8.0</Version>
-    <FileVersion>1.8.0.0</FileVersion>
-    <AssemblyVersion>1.8.0.0</AssemblyVersion>
+    <!-- Edit only AppInfo.Version. Keep an optional letter suffix in ProductVersion. -->
+    <_BBVersionFile>$(MSBuildThisFileDirectory)src/Version.cs</_BBVersionFile>
+    <_BBVersionSource Condition="Exists('$(_BBVersionFile)')">$([System.IO.File]::ReadAllText('$(_BBVersionFile)'))</_BBVersionSource>
+    <_BBDisplayVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_BBVersionSource)', '(?m)^\s*public\s+const\s+string\s+Version\s*=\s*"([0-9]+\.[0-9]+[a-zA-Z]*)"\s*;').Groups[1].Value)</_BBDisplayVersion>
+    <_BBNumericVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_BBDisplayVersion)', '^[0-9]+\.[0-9]+').Value)</_BBNumericVersion>
+  </PropertyGroup>
+
+  <Target Name="ValidateBazzBasicVersion">
+    <Error Condition="'$(_BBDisplayVersion)' == ''"
+           Text="Missing or invalid AppInfo.Version in $(_BBVersionFile). Expected public const string Version = &quot;2.0&quot; or a version such as &quot;2.1b&quot;." />
+  </Target>
+
+  <PropertyGroup Condition="'$(_BBDisplayVersion)' != ''">
+    <Version>$(_BBNumericVersion).0</Version>
+    <FileVersion>$(Version).0</FileVersion>
+    <AssemblyVersion>$(FileVersion)</AssemblyVersion>
+    <InformationalVersion>$(_BBDisplayVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <Company>Kristian Virtanen</Company>
     <Product>BazzBasic</Product>
     <Authors>Kristian Virtanen</Authors>
-    <Copyright>Copyright © 2026 Kristian Virtanen</Copyright>
+    <Copyright>Copyright © 2026, 2027 Kristian Virtanen</Copyright>
   </PropertyGroup>
 </Project>

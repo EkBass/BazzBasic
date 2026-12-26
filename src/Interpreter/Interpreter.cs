@@ -300,7 +300,7 @@ public partial class Interpreter
         Add("MAGENTA#", 0xFFFF00FF); // RGB(255, 0, 255)
         Add("GRAY#", 0xFF808080); // RGB(128, 128, 128)
         Add("ORANGE#", 0xFFFFA500); // RGB(255, 165, 0)
-        Add("TRANSPARENT#", 0x00000000); // RGBA(0, 0, 0, 0)
+        Add("TRANSPARENT#", Graphics.Graphics.OpacityFlag); // RGB(0, 0, 0, 0)
 
     }
 
@@ -376,9 +376,17 @@ public partial class Interpreter
         if (_hasError) return;   // ScanLabels() failed in constructor
         _hasError = false;
         
-        while (_running && !_hasError && _pos < _tokens.Count)
+        try
         {
-            ExecuteStatement();
+            while (_running && !_hasError && _pos < _tokens.Count)
+                ExecuteStatement();
+        }
+        catch (WindowClosedException)
+        {
+            // Unwind even nested expressions before they can perform more I/O.
+            _running = false;
+            _soundManager?.Dispose();
+            _httpListener?.Abort();
         }
     }
 
@@ -397,8 +405,7 @@ public partial class Interpreter
         _nextGraphicsTick = now + GRAPHICS_TICK_MS;
 
         Graphics.Graphics.Tick();
-        if (Graphics.Graphics.QuitRequested)
-            _running = false;
+        ThrowIfWindowClosed();
     }
 
     private void ExecuteStatement()

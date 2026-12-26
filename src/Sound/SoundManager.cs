@@ -55,7 +55,7 @@ public class SoundManager : IDisposable
                 SDL_mixer.Mix_Init(flags);
 
                 // Open audio device
-                if (SDL_mixer.Mix_OpenAudio(44100, SDL_mixer.MIX_DEFAULT_FORMAT, 2, 4096) < 0)
+                if (SDL_mixer.Mix_OpenAudio(44100, SDL_mixer.MIX_DEFAULT_FORMAT, 2, 1024) < 0)
                 {
                     Console.Error.WriteLine($"Warning: Audio not available ({SDL_mixer.SDL_GetErrorString()}). Sound commands will be ignored.");
                     _initialized = true;
@@ -156,7 +156,7 @@ public class SoundManager : IDisposable
     // ========================================================================
     // Play once and wait until done
     // ========================================================================
-    public void PlayOnceWait(string soundId)
+    public void PlayOnceWait(string soundId, Action<int> wait)
     {
         if (!_audioAvailable) return;
         if (!_sounds.TryGetValue(soundId, out var soundData))
@@ -172,11 +172,11 @@ public class SoundManager : IDisposable
             soundData.Channel = channel;
 
             // Brief delay before polling — DirectSound needs a moment to start the stream
-            Thread.Sleep(50);
+            wait(50);
             while (SDL_mixer.Mix_Playing(channel) != 0)
-                Thread.Sleep(100);
+                wait(100);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new Exception($"Failed to play sound (wait): {ex.Message}");
         }

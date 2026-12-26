@@ -316,44 +316,33 @@ public static class BitmapFont
         [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00] // nbsp
     ];
 
-    // Draw/write/whatever a single character at specified position
-    // Now includes background color to properly clear previous characters
-    public static void DrawChar(IntPtr renderer, char c, int x, int y, 
+    // Reused by the single SDL rendering thread. Each point is an (x, y) pair.
+    private static readonly int[] points = new int[2 * CHAR_WIDTH * CHAR_HEIGHT];
+
+    public static void DrawChar(IntPtr renderer, char c, int x, int y,
                                 byte r, byte g, byte b,
                                 byte bgR = 0, byte bgG = 0, byte bgB = 0)
     {
-        int index = c;
-        
-        // valid range
-        if (index < 0 || index >= 256)
-            index = 32; // space for invalid chars
-        
-        byte[] charData = fontData[index];
-        
-        // Draw pixels of character (including background)
+        SDL.SDL_Rect cell = new() { x = x, y = y, w = CHAR_WIDTH, h = CHAR_HEIGHT };
+        _ = SDL.SDL_SetRenderDrawColor(renderer, bgR, bgG, bgB, 255);
+        _ = SDL.SDL_RenderFillRect(renderer, ref cell);
+
+        byte[] glyph = fontData[c < 256 ? c : ' '];
+        int n = 0;
         for (int row = 0; row < CHAR_HEIGHT; row++)
         {
-            byte rowData = charData[row];
             for (int col = 0; col < CHAR_WIDTH; col++)
             {
-                // Check if pixel should be drawn (bit is set)
-                // Read bits from LEFT to RIGHT (MSB first) - standard font format
-                // We dont want to read error after each pixel, we ignore the check and VS Studio complaints with: _ = 
-                if ((rowData & (0x80 >> col)) != 0)
-                {
-                    // Foreground color (character pixel)
-                    _ = SDL.SDL_SetRenderDrawColor(renderer, r, g, b, 255);
-                }
-                else
-                {
-                    // Background color (clears previous content)
-                    _ = SDL.SDL_SetRenderDrawColor(renderer, bgR, bgG, bgB, 255);
-                }
-                _ = SDL.SDL_RenderDrawPoint(renderer, x + col, y + row);
+                if ((glyph[row] & (0x80 >> col)) == 0) continue;
+                points[n++] = x + col;
+                points[n++] = y + row;
             }
         }
+        if (n == 0) return;
+        _ = SDL.SDL_SetRenderDrawColor(renderer, r, g, b, 255);
+        _ = SDL.SDL_RenderDrawPoints(renderer, points, n / 2);
     }
-    
+
     // Draw a string at specified position
     public static void DrawString(IntPtr renderer, string text, int x, int y, byte r, byte g, byte b)
     {

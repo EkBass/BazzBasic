@@ -1,0 +1,47 @@
+{
+  "If": {
+    "prefix": "if",
+    "body": [
+      "IF ${1:condition} THEN",
+      "\t$0",
+      "END IF"
+    ],
+    "description": "Insert a BazzBasic If block"
+  },
+  "For": {
+    "prefix": "for",
+    "body": [
+      "FOR ${1:i}\\$ = ${2:1} TO ${3:10}",
+      "\t$0",
+      "NEXT ${1}\\$"
+    ],
+    "description": "Insert a BazzBasic For block"
+  },
+  "While": {
+    "prefix": "while",
+    "body": [
+      "WHILE ${1:condition}",
+      "\t$0",
+      "WEND"
+    ],
+    "description": "Insert a BazzBasic While block"
+  },
+  "Function": {
+    "prefix": "function",
+    "body": [
+      "DEF FN ${1:Name}\\$(${2:value}\\$)",
+      "\tRETURN ${3:${2}\\$}",
+      "END DEF"
+    ],
+    "description": "Insert a BazzBasic Function block"
+  },
+  "Subroutine": {
+    "prefix": "subroutine",
+    "body": [
+      "[sub:${1:name}]",
+      "\t$0",
+      "RETURN"
+    ],
+    "description": "Insert a BazzBasic Subroutine block"
+  }
+}

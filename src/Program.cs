@@ -33,11 +33,18 @@ Environment.SetEnvironmentVariable("SDL_AUDIODRIVER", "directsound");
 try { Console.OutputEncoding = Encoding.UTF8; } catch { }
 try { Console.InputEncoding  = Encoding.UTF8; } catch { }
 
-// Marker for embedde BASIC code
-const string EMBEDDED_MARKER = "---BAZZBASIC---";
-
-// First, check if this exe has embedded BASIC code
-string? embeddedCode = GetEmbeddedCode();
+// Standalone format: interpreter | UTF-8 source | Int64 byte count (LE) | signature.
+const string PackageSignature = "---BAZZBASIC-V2---";
+string? embeddedCode;
+try
+{
+    embeddedCode = GetEmbeddedCode(Environment.ProcessPath);
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Error reading embedded program: {ex.Message}");
+    return 1;
+}
 if (embeddedCode != null)
 {
     // Run embedded code
@@ -54,6 +61,29 @@ if (embeddedCode != null)
         return 1;
     }
     return 0;
+}
+
+// Read the requested package as data. Never start the target executable.
+if (args.Length > 0 && args[0].Equals("-extract", StringComparison.OrdinalIgnoreCase))
+{
+    if (args.Length != 2 || !Path.GetExtension(args[1]).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+    {
+        Console.WriteLine("Usage: BazzBasic.exe -extract program.exe");
+        return 1;
+    }
+    try
+    {
+        string path = Path.GetFullPath(args[1]);
+        string source = GetEmbeddedCode(path)
+            ?? throw new InvalidDataException("No embedded BazzBasic source found.");
+        SourceExtractor.Extract(path, source);
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error extracting source: {ex.Message}");
+        return 1;
+    }
 }
 
 // Check for -exe packaging command
@@ -173,6 +203,7 @@ static void PrintUsage()
     Console.WriteLine("Usage:");
     Console.WriteLine("  BazzBasic.exe program.bas [args...]   Run a program");
     Console.WriteLine("  BazzBasic.exe -exe program.bas        Compile to a standalone .exe");
+    Console.WriteLine("  BazzBasic.exe -extract program.exe    Recover source into program_extracted/");
     Console.WriteLine("  BazzBasic.exe -lib library.bas        Compile a library to .bb");
     Console.WriteLine("  BazzBasic.exe -v | -version           Show version");
     Console.WriteLine("  BazzBasic.exe -checkupdate            Check for a newer version");
@@ -247,61 +278,39 @@ static bool RunProgramCore(string source, string basePath, string? filename, str
 
 // Check if this exe has embedded BASIC code appended to it.
 // Returns the code if found, null otherwise.
-static string? GetEmbeddedCode()
+static string? GetEmbeddedCode(string? path)
 {
-    try
-    {
-        string? exePath = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
-            return null;
-        
-        byte[] exeBytes = File.ReadAllBytes(exePath);
-        byte[] markerBytes = Encoding.UTF8.GetBytes(EMBEDDED_MARKER);
-        
-        // Search for marker from the end (more efficient)
-        int markerPos = FindMarker(exeBytes, markerBytes);
-        if (markerPos < 0)
-            return null;
-        
-        // Extract code after marker
-        int codeStart = markerPos + markerBytes.Length;
-        if (codeStart >= exeBytes.Length)
-            return null;
-        
-        byte[] codeBytes = new byte[exeBytes.Length - codeStart];
-        Array.Copy(exeBytes, codeStart, codeBytes, 0, codeBytes.Length);
-        
-        return Encoding.UTF8.GetString(codeBytes);
-    }
-    catch
-    {
-        return null;
-    }
-}
+    if (string.IsNullOrEmpty(path)) return null;
 
-// Find marker position in byte array (search from end for efficiency)
-static int FindMarker(byte[] data, byte[] marker)
-{
-    // Search last 1MB of file (code won't be bigger than that)
-    int searchStart = Math.Max(0, data.Length - 1024 * 1024);
-    
-    for (int i = data.Length - marker.Length; i >= searchStart; i--)
-    {
-        bool found = true;
-        for (int j = 0; j < marker.Length; j++)
-        {
-            if (data[i + j] != marker[j])
-            {
-                found = false;
-                break;
-            }
-        }
-        if (found)
-            return i;
-    }
-    return -1;
-}
+    using var exe = File.OpenRead(path);
+    byte[] signature = Encoding.ASCII.GetBytes(PackageSignature);
+    int footerSize = sizeof(long) + signature.Length;
+    if (exe.Length < footerSize) return null;
 
+    exe.Seek(-footerSize, SeekOrigin.End);
+    using var reader = new BinaryReader(exe);
+    long length = reader.ReadInt64();
+    if (reader.ReadBytes(signature.Length).AsSpan().SequenceEqual(signature))
+    {
+        if (length < 0 || length > Array.MaxLength || length > exe.Length - footerSize)
+            throw new InvalidDataException("Invalid embedded program length.");
+
+        exe.Seek(-footerSize - length, SeekOrigin.End);
+        byte[] source = new byte[(int)length];
+        exe.ReadExactly(source);
+        return new UTF8Encoding(false, true).GetString(source);
+    }
+
+    // Legacy packages have no length. Keep their original 1 MiB search window.
+    int size = (int)Math.Min(exe.Length, 1024 * 1024);
+    exe.Seek(-size, SeekOrigin.End);
+    byte[] tail = new byte[size];
+    exe.ReadExactly(tail);
+    byte[] marker = Encoding.ASCII.GetBytes("---BAZZBASIC---");
+    int index = tail.AsSpan().LastIndexOf(marker);
+    if (index < 0 || index + marker.Length == size) return null;
+    return Encoding.UTF8.GetString(tail.AsSpan(index + marker.Length));
+}
 
 // Package a BASIC file into a standalone exe
 static int PackageExe(string sourceFile)
@@ -336,31 +345,20 @@ static int PackageExe(string sourceFile)
         var preprocessor = new Preprocessor(basePath);
         string sourceCode = preprocessor.Process(rawSource, sourceFile);
         
-        // Read this exe (the "clean" bazzbasic.exe without embedded code)
-        byte[] exeBytes = File.ReadAllBytes(thisExe);
-        
-        // Check if this exe already has embedded code (don't nest!)
-        byte[] markerBytes = Encoding.UTF8.GetBytes(EMBEDDED_MARKER);
-        int existingMarker = FindMarker(exeBytes, markerBytes);
-        if (existingMarker >= 0)
-        {
-            // Truncate to original exe
-            Array.Resize(ref exeBytes, existingMarker);
-        }
-        
-        // Combine: exe + marker + code
-        byte[] codeBytes = Encoding.UTF8.GetBytes(sourceCode);
-        byte[] outputBytes = new byte[exeBytes.Length + markerBytes.Length + codeBytes.Length];
-        
-        Array.Copy(exeBytes, 0, outputBytes, 0, exeBytes.Length);
-        Array.Copy(markerBytes, 0, outputBytes, exeBytes.Length, markerBytes.Length);
-        Array.Copy(codeBytes, 0, outputBytes, exeBytes.Length + markerBytes.Length, codeBytes.Length);
-        
-        // Write output
-        File.WriteAllBytes(outputPath, outputBytes);
-        
+        // Embedded programs run before argument dispatch, so this is the clean interpreter.
+        using var interpreter = File.OpenRead(thisExe);
+        using var output = File.Create(outputPath);
+        interpreter.CopyTo(output);
+        long start = output.Position;
+        using (var writer = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true))
+            writer.Write(sourceCode);
+
+        using var footer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true);
+        footer.Write(output.Position - start);
+        footer.Write(Encoding.ASCII.GetBytes(PackageSignature));
+        output.Flush();
         Console.WriteLine($"Created: {outputPath}");
-        Console.WriteLine($"Size: {outputBytes.Length:N0} bytes");
+        Console.WriteLine($"Size: {output.Length:N0} bytes");
         return 0;
     }
     catch (Exception ex)

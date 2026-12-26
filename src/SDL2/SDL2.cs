@@ -453,6 +453,12 @@ public static class SDL
     );
 
     [DllImport(nativeLibName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int SDL_RenderDrawPoints(IntPtr renderer, [In] int[] xy, int count);
+
+    [DllImport(nativeLibName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int SDL_RenderDrawLines(IntPtr renderer, [In] int[] xy, int count);
+
+    [DllImport(nativeLibName, CallingConvention = CallingConvention.Cdecl)]
     public static extern int SDL_RenderDrawLine(
         IntPtr renderer,
         int x1,

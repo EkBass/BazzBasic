@@ -13,6 +13,9 @@
 	- Licensed under the MIT License. See LICENSE file in the project root for full license information.
 */
 
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
 namespace BazzBasic.File;
 
 public class FileManager(string rootPath)
@@ -149,7 +152,7 @@ public class FileManager(string rootPath)
 
     // Execute SHELL command and return output
     // timeout: 0 or omitted = 5000ms default
-    public string ExecuteShellCommand(string command, int timeout = ShellCommandTimeout)
+    public async Task<string> ExecuteShellCommandAsync(string command, int timeout, CancellationToken cancel)
     {
         if (string.IsNullOrWhiteSpace(command))
             return string.Empty;
@@ -165,16 +168,46 @@ public class FileManager(string rootPath)
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+            using var job = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);
             using var process = System.Diagnostics.Process.Start(processInfo);
             if (process == null) return string.Empty;
-            process.WaitForExit(timeout);
-            return process.StandardOutput.ReadToEnd();
+            bool assigned = !job.IsInvalid && AssignProcessToJobObject(job, process.SafeHandle);
+
+            // Drain stdout immediately. stderr stays inherited unless the caller uses 2>&1.
+            // A child can keep the pipe open after cmd.exe exits, so bound BOTH waits.
+            using var stdout = process.StandardOutput;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            deadline.CancelAfter(timeout);
+            try
+            {
+                var output = stdout.ReadToEndAsync(deadline.Token);
+                await Task.WhenAll(process.WaitForExitAsync(deadline.Token), output)
+                    .WaitAsync(deadline.Token).ConfigureAwait(false);
+                return await output.ConfigureAwait(false);
+            }
+            catch
+            {
+                // A job also covers descendants whose immediate parent has already exited.
+                if (!assigned || !TerminateJobObject(job, 1))
+                    process.Kill(entireProcessTree: true);
+                return string.Empty;
+            }
         }
         catch
         {
             return string.Empty;
         }
     }
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern SafeFileHandle CreateJobObjectW(IntPtr attributes, IntPtr name);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AssignProcessToJobObject(SafeFileHandle job, SafeProcessHandle process);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool TerminateJobObject(SafeFileHandle job, uint exitCode);
+
     // Resolve path relative to root or as absolute
     public string ResolvePath(string path)
     {

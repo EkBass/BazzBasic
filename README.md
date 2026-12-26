@@ -12,6 +12,12 @@ BazzBasic is released under the [open source MIT license](https://github.com/EkB
 
 Currently, the development work is done in the Windows 11 operating system, but with quite a bit of effort it can also be translated to Linux or MacOS.
 
+### Build from source on Windows x64
+
+Install the .NET 10 SDK. Check that `SDL2.dll`, `SDL2_mixer.dll` and `SDL2_ttf.dll` are next to `BazzBasic.csproj`. If any are missing, copy the Windows x64 DLLs from the [BazzBasic release ZIP](https://github.com/EkBass/BazzBasic/releases/latest).
+
+From the repository root in PowerShell, run `.\build.bat`. The script publishes `BazzBasic.exe` and `BazzBasic-IDE.exe` to `bin/Release/net10.0-windows/win-x64/publish/`. The script also copies the executables and SDL DLLs to a fixed local installation path. Check the LOCAL_BB setting in the script before running it. To skip this step, run just the two dotnet publish commands from the script with the same output directory.
+
 ## Main functionalities
 Most familiar BASIC features work either completely or almost completely as users of traditional BASIC languages ​​are used to using them.
 
@@ -83,11 +89,8 @@ See [Arrays & JSON](https://ekbass.github.io/BazzBasic/manual/#/arrays_and_json)
 - [BazzBasic Example codes](https://github.com/EkBass/BazzBasic/tree/main/Examples)
 - [BazzBasic SKILL.md](https://huggingface.co/datasets/EkBass/BazzBasic-SKILL)
 
-## BazzBasic size
-Currently, BazzBasic requires about 70 megabytes + SDL2.dll
+## How large is a BazzBasic program?
 
-_PublishTrimmed=true_ would reduce its size, but thorough testing is needed first.
+The trimmed Windows x64 interpreter (`BazzBasic.exe`) is about **17 MB** in the 2.0 development build. It includes the .NET runtime it needs. The exact size varies by build.
 
-BazzBasic includes .NET 10 assemblies during compilation, which affects the file size.
-
-.NET 10, although a bit bulky, still offers compatibility far into the future.,
+When you package a program with `-exe`, its size starts at the size of the interpreter. BazzBasic adds your source code, including any included `.bas` files, and a small amount of packaging data. The IDE is a separate application. Distribute any required SDL libraries and assets alongside your program.

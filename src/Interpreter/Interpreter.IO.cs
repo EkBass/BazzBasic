@@ -245,32 +245,18 @@ public partial class Interpreter
             ms = (int)EvaluateExpression().AsNumber();
         }
         
-        if (ms > 0 && Graphics.Graphics.IsInitialized)
+        if (ms > 0)
         {
-            // Graphics mode: show the pending frame, then sleep in short slices and
-            // keep pumping events so the window stays responsive and can be closed.
-            Graphics.Graphics.Flush();
-            long end = Environment.TickCount64 + ms;
-            while (true)
-            {
-                Graphics.Graphics.ProcessEvents();
-                if (Graphics.Graphics.QuitRequested)
-                {
-                    _running = false;
-                    return;
-                }
-                long left = end - Environment.TickCount64;
-                if (left <= 0) break;
-                Thread.Sleep((int)Math.Min(left, 10));
-            }
+            WaitForDelay(ms);
         }
-        else if (ms > 0)
+        else if (Graphics.Graphics.IsInitialized)
         {
-            Thread.Sleep(ms);
+            Graphics.Graphics.Flush();
+            while (Graphics.Graphics.GetLastKey() == 0) WaitForDelay(10);
+            ThrowIfWindowClosed();
         }
         else
         {
-            Graphics.Graphics.Flush();
             try { Console.ReadKey(true); }
             catch (Exception ex) { Error($"SLEEP: cannot read console input ({ex.Message})"); }
         }
@@ -378,11 +364,7 @@ public partial class Interpreter
             if (Graphics.Graphics.IsInitialized)
             {
                 key = Graphics.Graphics.GetLastKey();
-                if (Graphics.Graphics.QuitRequested)
-                {
-                    _running = false;   // window closed → end program cleanly
-                    return Value.Zero;
-                }
+                ThrowIfWindowClosed();
             }
             else
             {
@@ -417,13 +399,15 @@ public partial class Interpreter
         int g = (int)EvaluateExpression().AsNumber() & 255;
         Require(TokenType.TOK_COMMA);
         int b = (int)EvaluateExpression().AsNumber() & 255;
+        double opacity = Expect(TokenType.TOK_COMMA) ? EvaluateExpression().AsNumber() : 100;
         Require(TokenType.TOK_RPAREN);
-        
-        // Bit 24 (0x01000000) is a flag distinguishing packed RGB values from
-        // palette indices (0-15). Without this, RGB(0,0,255) = 255 would be
-        // indistinguishable from palette index 255 and fall through to white.
-        // Drawing primitives strip bit 24 implicitly via the r/g/b shifts.
-        return Value.FromNumber(0x01000000 | (r << 16) | (g << 8) | b);
+        if (_hasError) return Value.Zero;
+
+        int rgb = (r << 16) | (g << 8) | b;
+        int alpha = (int)Math.Round(Math.Clamp(opacity, 0, 100) * 255 / 100);
+        // Keep the original numeric representation for opaque RGB values.
+        if (alpha == 255) return Value.FromNumber(0x01000000 | rgb);
+        return Value.FromNumber(Graphics.Graphics.OpacityFlag | ((long)alpha << 24) | (uint)rgb);
     }
 
     // ========================================================================

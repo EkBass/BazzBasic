@@ -80,7 +80,7 @@ public sealed class SourceMap
         return map;
     }
 
-    private static bool TryReadMarker(string text, string prefix, out string name)
+    internal static bool TryReadMarker(string text, string prefix, out string name)
     {
         name = "";
         if (text.Length <= prefix.Length + MarkerSuffix.Length

@@ -1,9 +1,9 @@
 # Variables & Constants
 - Variables store values that can change during program execution.
-- Constants store value that can not be changed during execution
+- Constants keep the same value throughout the program.
 
 ## Declaration
-- Variables and constants must be initialized with `LET` before they can be used
+- Use `LET` to initialize your own variables and constants. See [Exceptions](variables-and-constants.md?id=exceptions) for other ways to introduce variables.
 - BazzBasic variables are not typed, but work the same way as in JavaScript, for example.
 - A variable needs the suffix **$**
 - A constant needs the suffix **#**
@@ -30,7 +30,7 @@ LET MAX_PLAYERS# 	= 4
 LET GAME_TITLE# 		= "Space Invaders"
 ```
 
-Built-in constants such as `PI#` already exist (see [Built-in Constants](#built-in-constants)) and cannot be redefined: `LET PI# = 3.14` stops the program with `Cannot redefine constant 'PI#'`. Give your own constants other names.
+Built-in constants such as `PI#` already exist (see [Built-in Constants](variables-and-constants.md?id=built-in-constants)) and cannot be redefined: `LET PI# = 3.14` stops the program with `Cannot redefine constant 'PI#'`. Give your own constants other names.
 
 ## LET only when init
 ```vb
@@ -167,32 +167,61 @@ PRINT 1 + 2 + "Foo" + 4 * 5   ' Output: 3Foo20
 A comparison between a numeric and string variable is only made if the data type of the variable contents is not the same. This slows down the comparison process if it is done significantly.
 
 ## Built-in Constants
-BazzBasic provides a full range of automatically initialized constants
 
-**Math:**
+BazzBasic initializes these read-only values before your program starts. Use them directly without `LET` or parentheses.
 
-| Constant | Description |
-|----------|-------------|
-| `PI#`, `HPI#`, `QPI#`, `TAU#` | π, π/2, π/4 and 2π — see [Math Functions](math_functions.md) |
-| `EULER#` | e ≈ 2.718281828459045 |
-| `AU#` | 149597870700 — astronomical unit in metres (exact, IAU 2012) |
+[Math constants](variables-and-constants.md?id=math-constants) · [Physics constants](variables-and-constants.md?id=physics-constants) · [System constants](variables-and-constants.md?id=system-constants) · [Color constants](variables-and-constants.md?id=color-constants) · [Keyboard constants](variables-and-constants.md?id=keyboard-constants) · [Gamepad constants](variables-and-constants.md?id=gamepad-constants)
 
-> **Note:** if older code declares its own `AU#` with `LET`, remove that line — built-in constants cannot be redefined, so it is now an error.
+For mouse position, buttons and wheel movement, see [Mouse input](input_functions.md?id=mousex-mousey). These functions read the current input state.
 
-**Physics:**
+### Math constants
 
-| Constant | Description |
-|----------|-------------|
-| `PHI#` | 1.618033988749895 — golden ratio φ (since 1.8) |
-| `GRAV#` | 6.6743E-11 — gravitational constant, m^3 kg^-1 s^-2 (since 1.8) |
-| `GRAV_E#` | 9.80665 — standard gravity on Earth, m/s^2 (since 1.8) |
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| `PI#` | 3.141592653589793 | π (180°) |
+| `HPI#` | 1.5707963267948966 | π/2 (90°) |
+| `QPI#` | 0.7853981633974483 | π/4 (45°) |
+| `TAU#` | 6.283185307179586 | 2π (360°) |
+| `EULER#` | 2.718281828459045 | Euler's number e |
+| `PHI#` | 1.618033988749895 | Golden ratio φ |
 
 ```vb
-PRINT PHI#      ' Output: 1.618033988749895
-PRINT GRAV_E#   ' Output: 9.80665
+LET radius$ = 5
+PRINT TAU# * radius$             ' Circumference
+PRINT PI# * radius$ * radius$    ' Area
+PRINT DEG(QPI#)                  ' Output: 45
 ```
 
-**Colors:**
+### Physics constants
+
+| Constant | Value | Meaning |
+|----------|-------|---------|
+| `AU#` | 149597870700 | Astronomical unit in metres (exact, IAU 2012) |
+| `GRAV#` | 6.6743E-11 | Gravitational constant in m³ kg⁻¹ s⁻² |
+| `GRAV_E#` | 9.80665 | Standard gravity on Earth in m/s² |
+
+```vb
+LET seconds$ = 2
+PRINT GRAV_E# * seconds$ * seconds$ / 2   ' Metres fallen from rest
+```
+
+If older code declares `AU#` with `LET`, remove that declaration before using the built-in value.
+
+### System constants
+
+| Constant | Description |
+|----------|-------------|
+| `PRG_ROOT#` | Full path to the program's base directory (always ends with a directory separator, so you can concatenate a relative path directly) |
+| `BBVER#` | BazzBasic version string (e.g. `"2.0"`) |
+| `BBBUILD#` | Build time of the interpreter, `"dd-mm-yyyy hh:mm:ss"` (e.g. `"06-11-2026 20:45:57"`). A program compiled with `-exe` reports the build time of the interpreter it was made with, not the time it was compiled |
+
+```vb
+PRINT "Version: "; BBVER#     ' Output: 2.0
+PRINT "Build:   "; BBBUILD#   ' Output: 06-11-2026 20:45:57
+PRINT "Root:    "; PRG_ROOT#  ' Output: C:\path\to\program\
+```
+
+### Color constants
 
 | Constant | Numeric value | RGB |
 |----------|--------------|-----|
@@ -216,29 +245,17 @@ LINE (10, 10)-(100, 100), RED#
 CIRCLE (160, 100), 40, YELLOW#
 ```
 
-**System:**
+### Keyboard constants
 
-| Constant | Description |
-|----------|-------------|
-| `PRG_ROOT#` | Full path to the program's base directory (always ends with a directory separator, so you can concatenate a relative path directly) |
-| `BBVER#` | BazzBasic version string (e.g. `"1.1d"`) |
-| `BBBUILD#` | Build time of the interpreter, `"dd-mm-yyyy hh:mm:ss"` (e.g. `"06-11-2026 20:45:57"`). A program compiled with `-exe` reports the build time of the interpreter it was made with, not the time it was compiled |
+Use these key codes with [KEYDOWN](input_functions.md?id=keydown).
 
-```vb
-PRINT "Version: "; BBVER#     ' Output: 1.1d
-PRINT "Build:   "; BBBUILD#   ' Output: 06-11-2026 20:45:57
-PRINT "Root:    "; PRG_ROOT#  ' Output: C:\path\to\program\
-```
-
-**Keyboard:**
-
-### Arrow Keys
+#### Arrow Keys
 | | | |
 |---|---|---|
 | `KEY_UP#` | `KEY_DOWN#` | `KEY_LEFT#` |
 | `KEY_RIGHT#` | | |
 
-### Special Keys
+#### Special Keys
 | | | |
 |---|---|---|
 | `KEY_ESC#` | `KEY_TAB#` | `KEY_BACKSPACE#` |
@@ -246,14 +263,14 @@ PRINT "Root:    "; PRG_ROOT#  ' Output: C:\path\to\program\
 | `KEY_DELETE#` | `KEY_HOME#` | `KEY_END#` |
 | `KEY_PGUP#` | `KEY_PGDN#` | |
 
-### Modifier Keys
+#### Modifier Keys
 | | | |
 |---|---|---|
 | `KEY_LSHIFT#` | `KEY_RSHIFT#` | `KEY_LCTRL#` |
 | `KEY_RCTRL#` | `KEY_LALT#` | `KEY_RALT#` |
 | `KEY_LWIN#` | `KEY_RWIN#` | |
 
-### Function Keys
+#### Function Keys
 | | | |
 |---|---|---|
 | `KEY_F1#` | `KEY_F2#` | `KEY_F3#` |
@@ -261,7 +278,7 @@ PRINT "Root:    "; PRG_ROOT#  ' Output: C:\path\to\program\
 | `KEY_F7#` | `KEY_F8#` | `KEY_F9#` |
 | `KEY_F10#` | `KEY_F11#` | `KEY_F12#` |
 
-### Numpad Keys
+#### Numpad Keys
 | | | |
 |---|---|---|
 | `KEY_NUMPAD0#` | `KEY_NUMPAD1#` | `KEY_NUMPAD2#` |
@@ -272,7 +289,7 @@ PRINT "Root:    "; PRG_ROOT#  ' Output: C:\path\to\program\
 
 Numpad keys give the same value on every keyboard layout. Numpad Enter returns the same value as `KEY_ENTER#`.
 
-### Punctuation Keys
+#### Punctuation Keys
 | | | |
 |---|---|---|
 | `KEY_COMMA#` | `KEY_DOT#` | `KEY_MINUS#` |
@@ -282,7 +299,7 @@ Numpad keys give the same value on every keyboard layout. Numpad Enter returns t
 
 > Punctuation keys depend on the keyboard layout. A character that needs Shift or AltGr on the user's keyboard (for example `=` and `/` on a Finnish keyboard) cannot be detected with these constants. See [Keyboard layouts](input_functions.md?id=keyboard-layouts-and-portable-controls).
 
-### Alphabet Keys
+#### Alphabet Keys
 | | | |
 |---|---|---|
 | `KEY_A#` | `KEY_B#` | `KEY_C#` |
@@ -295,7 +312,7 @@ Numpad keys give the same value on every keyboard layout. Numpad Enter returns t
 | `KEY_V#` | `KEY_W#` | `KEY_X#` |
 | `KEY_Y#` | `KEY_Z#` | |
 
-### Number Keys
+#### Number Keys
 | | | |
 |---|---|---|
 | `KEY_0#` | `KEY_1#` | `KEY_2#` |
@@ -303,9 +320,11 @@ Numpad keys give the same value on every keyboard layout. Numpad Enter returns t
 | `KEY_6#` | `KEY_7#` | `KEY_8#` |
 | `KEY_9#` | | |
 
-**Gamepad:** (see [Gamepad](input_functions.md?id=gamepad))
+### Gamepad constants
 
-### Gamepad Buttons
+See [Gamepad](input_functions.md?id=gamepad) for button and axis examples.
+
+#### Gamepad Buttons
 | | | |
 |---|---|---|
 | `PAD_A#` | `PAD_B#` | `PAD_X#` |
@@ -315,7 +334,7 @@ Numpad keys give the same value on every keyboard layout. Numpad Enter returns t
 | `PAD_BACK#` | `PAD_START#` | `PAD_GUIDE#` |
 | `PAD_MISC#` | `PAD_TOUCHPAD#` | |
 
-### Gamepad Axes
+#### Gamepad Axes
 | | | |
 |---|---|---|
 | `PAD_LX#` | `PAD_LY#` | `PAD_RX#` |

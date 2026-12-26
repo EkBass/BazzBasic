@@ -13,7 +13,6 @@ obj/
 
 # Build outputs
 *.exe
-*.dll
 *.pdb
 *.cache
 *.log

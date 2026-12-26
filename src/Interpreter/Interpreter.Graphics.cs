@@ -169,9 +169,8 @@ public partial class Interpreter
         Graphics.Graphics.SetScreenLock(locked);
     }
 
-    // Read a color argument as a 32-bit int. ARGB constants (RED# = 0xFFFF0000) exceed
-    // int.MaxValue, so cast via long: a direct (int)double overflows to int.MinValue.
-    private int ReadColorInt() => (int)(long)EvaluateExpression().AsNumber();
+    // Resolve the numeric tag before narrowing the value to 32-bit ARGB.
+    private int ReadDrawColor() => Graphics.Graphics.ResolveArgb((long)EvaluateExpression().AsNumber());
 
     private void ExecutePset()
     {
@@ -186,7 +185,7 @@ public partial class Interpreter
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++;
-            int color = ReadColorInt();
+            int color = ReadDrawColor();
             
             Graphics.Graphics.ApplyColor(color);
         }
@@ -216,7 +215,7 @@ public partial class Interpreter
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++;
-            int color = ReadColorInt();
+            int color = ReadDrawColor();
             
             Graphics.Graphics.ApplyColor(color);
             
@@ -265,7 +264,7 @@ public partial class Interpreter
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++;
-            int color = ReadColorInt();
+            int color = ReadDrawColor();
             
             Graphics.Graphics.ApplyColor(color);
             
@@ -300,7 +299,7 @@ public partial class Interpreter
         Require(TokenType.TOK_RPAREN);
         
         Require(TokenType.TOK_COMMA);
-        int color = ReadColorInt();
+        int color = ReadDrawColor();
         
         // Optional border color, QB/FreeBASIC style: PAINT (x, y), fill[, border].
         // Without it the fill color acts as the border (QB default).
@@ -308,7 +307,7 @@ public partial class Interpreter
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++;
-            border = ReadColorInt();
+            border = ReadDrawColor();
         }
         
         Graphics.Graphics.Paint(x, y, color, border);
@@ -349,13 +348,13 @@ public partial class Interpreter
     {
         _pos++;
         
-        int fg = ReadColorInt();
+        int fg = (int)(long)EvaluateExpression().AsNumber();
         int bg = 0;
         
         if (_pos < _tokens.Count && _tokens[_pos].Type == TokenType.TOK_COMMA)
         {
             _pos++;
-            bg = ReadColorInt();
+            bg = (int)(long)EvaluateExpression().AsNumber();
         }
         
         if (Graphics.Graphics.IsInitialized)
@@ -446,7 +445,7 @@ public partial class Interpreter
         Require(TokenType.TOK_COMMA);
         double height = EvaluateExpression().AsNumber();
         Require(TokenType.TOK_COMMA);
-        int color = ReadColorInt();
+        int color = ReadDrawColor();
         Require(TokenType.TOK_RPAREN);
         
         if (!Graphics.Graphics.IsInitialized)
@@ -463,7 +462,7 @@ public partial class Interpreter
             _ => Graphics.ShapeType.Rectangle
         };
         
-        string id = Graphics.ShapeManager.CreateShape(type, width, height, Graphics.Graphics.ResolveColorPacked(color));
+        string id = Graphics.ShapeManager.CreateShape(type, width, height, color);
         return Value.FromString(id);
     }
     
@@ -488,14 +487,14 @@ public partial class Interpreter
             try
             {
                 using var client = new System.Net.Http.HttpClient();
-                byte[] data = client.GetByteArrayAsync(filepath).GetAwaiter().GetResult();
+                byte[] data = WaitForResult(client.GetByteArrayAsync(filepath));
                 string filename = Path.GetFileName(new Uri(filepath).LocalPath);
                 if (string.IsNullOrEmpty(filename)) filename = "downloaded.png";
                 string localPath = Path.Combine(_fileManager.RootPath, filename);
                 System.IO.File.WriteAllBytes(localPath, data);
                 filepath = localPath;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not WindowClosedException)
             {
                 Error($"Failed to download image: {ex.Message}");
                 return Value.FromString("");
@@ -749,11 +748,11 @@ public partial class Interpreter
         Require(TokenType.TOK_COMMA);
         int y = (int)EvaluateExpression().AsNumber();
         Require(TokenType.TOK_COMMA);
-        int color = ReadColorInt();
+        int color = ReadDrawColor();
 
         try
         {
-            Graphics.Graphics.DrawString(text, x, y, Graphics.Graphics.ResolveColorPacked(color));
+            Graphics.Graphics.DrawString(text, x, y, color);
             Graphics.Graphics.Present();
         }
         catch (Exception ex) { Error($"DRAWSTRING: {ex.Message}"); }

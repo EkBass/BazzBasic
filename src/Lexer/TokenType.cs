@@ -62,7 +62,7 @@ public enum TokenType
     TOK_SLEEP               = 56,
 
     // ========================================================================
-    // Graphics Keywords 101 - 150
+    // Graphics Keywords 101 - 130
     // ========================================================================
     TOK_B                   = 101,          // Box flag for LINE
     TOK_BF                  = 102,         // Box Filled flag for LINE

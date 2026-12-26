@@ -100,7 +100,7 @@ public partial class Interpreter
             Error($"STARTLISTEN: Windows denied {prefix}. Run once as admin: " +
                   $"netsh http add urlacl url={prefix} user=Everyone");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not WindowClosedException)
         {
             Error($"STARTLISTEN: {ex.Message}");
         }
@@ -124,7 +124,7 @@ public partial class Interpreter
         // keeps the API simple for users who forget SENDRESPONSE.
         if (_pendingContext != null)
         {
-            try { WriteResponse(_pendingContext, ""); } catch { /* ignore */ }
+            try { WriteResponse(_pendingContext, ""); } catch (Exception ex) when (ex is not WindowClosedException) { /* ignore */ }
             _pendingContext = null;
         }
 
@@ -139,24 +139,15 @@ public partial class Interpreter
                 _pendingAccept ??= _httpListener.GetContextAsync();
                 var task = _pendingAccept;
 
-                if (_httpListenerTimeoutMs <= 0)
-                {
-                    // Wait forever
-                    task.Wait();
-                    ctx = task.Result;
-                }
-                else
-                {
-                    int waitMs = remainingMs - (int)swatch.ElapsedMilliseconds;
-                    if (waitMs <= 0) return Value.Empty;
-                    if (!task.Wait(waitMs))
-                        return Value.Empty;
-                    ctx = task.Result;
-                }
-
+                int waitMs = remainingMs > 0
+                    ? (int)Math.Max(0, remainingMs - swatch.ElapsedMilliseconds)
+                    : Timeout.Infinite;
+                // Keep the outstanding accept for the next GETREQUEST on timeout.
+                if (waitMs == 0 || !WaitForTask(task, waitMs)) return Value.Empty;
+                ctx = task.GetAwaiter().GetResult();
                 _pendingAccept = null;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not WindowClosedException)
             {
                 Error($"GETREQUEST: {ex.Message}");
                 return Value.Empty;
@@ -180,8 +171,8 @@ public partial class Interpreter
                 using var reader = new System.IO.StreamReader(
                     ctx.Request.InputStream,
                     ctx.Request.ContentEncoding ?? Encoding.UTF8);
-                try { return Value.FromString(reader.ReadToEnd()); }
-                catch (Exception ex) { Error($"GETREQUEST: {ex.Message}"); return Value.Empty; }
+                try { return Value.FromString(WaitForResult(reader.ReadToEndAsync())); }
+                catch (Exception ex) when (ex is not WindowClosedException) { Error($"GETREQUEST: {ex.Message}"); return Value.Empty; }
             }
             else
             {
@@ -214,7 +205,7 @@ public partial class Interpreter
         {
             WriteResponse(_pendingContext, body);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not WindowClosedException)
         {
             Error($"SENDRESPONSE: {ex.Message}");
         }
@@ -231,7 +222,7 @@ public partial class Interpreter
 
         if (_pendingContext != null)
         {
-            try { WriteResponse(_pendingContext, ""); } catch { /* ignore */ }
+            try { WriteResponse(_pendingContext, ""); } catch (Exception ex) when (ex is not WindowClosedException) { /* ignore */ }
             _pendingContext = null;
         }
 
@@ -254,7 +245,9 @@ public partial class Interpreter
         ctx.Response.AddHeader("Access-Control-Allow-Origin", "*");
         ctx.Response.AddHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
         ctx.Response.AddHeader("Access-Control-Allow-Headers", "Content-Type");
-        ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+        var write = ctx.Response.OutputStream.WriteAsync(bytes, 0, bytes.Length);
+        WaitForTask(write);
+        write.GetAwaiter().GetResult();
         ctx.Response.OutputStream.Close();
     }
 

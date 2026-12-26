@@ -361,30 +361,30 @@ public static class ShapeManager
             return;
         }
         
-        // Volor for primitive shapes
+        // Primitive shapes store resolved ARGB.
         int r = (shape.Color >> 16) & 0xFF;
         int g = (shape.Color >> 8) & 0xFF;
         int b = shape.Color & 0xFF;
-        _ = SDL.SDL_SetRenderDrawColor(renderer, (byte)r, (byte)g, (byte)b, 255);
+        _ = SDL.SDL_SetRenderDrawColor(renderer, (byte)r, (byte)g, (byte)b, (byte)(shape.Color >> 24));
         
         switch (shape.Type)
         {
             case ShapeType.Rectangle:
-                DrawRotatedRectangle(renderer, centerX, centerY, w, h, shape.Rotation, shape.Filled);
+                DrawRotatedRectangle(renderer, centerX, centerY, w, h, shape.Rotation, shape.Filled, (byte)(shape.Color >> 24) < 255);
                 break;
                 
             case ShapeType.Circle:
-                DrawCircle(renderer, centerX, centerY, (int)(w / 2.0), shape.Filled);
+                Graphics.RenderCircle(renderer, centerX, centerY, (int)(w / 2.0), shape.Filled);
                 break;
                 
             case ShapeType.Triangle:
-                DrawRotatedTriangle(renderer, centerX, centerY, w, h, shape.Rotation, shape.Filled);
+                DrawRotatedTriangle(renderer, centerX, centerY, w, h, shape.Rotation, shape.Filled, (byte)(shape.Color >> 24) < 255);
                 break;
         }
     }
     
     // Draw a rotated rectangle
-    private static void DrawRotatedRectangle(IntPtr renderer, int cx, int cy, int w, int h, double angle, bool filled)
+    private static void DrawRotatedRectangle(IntPtr renderer, int cx, int cy, int w, int h, double angle, bool filled, bool translucent)
     {
         if (angle == 0)
         {
@@ -419,6 +419,7 @@ public static class ShapeManager
         corners[2] = (cx + (int)Math.Round(hw * cos - hh * sin), cy + (int)Math.Round(hw * sin + hh * cos));         // Bottom-right
         corners[3] = (cx + (int)Math.Round(-hw * cos - hh * sin), cy + (int)Math.Round(-hw * sin + hh * cos));       // Bottom-left
         
+        if (DrawTranslucentPolygon(renderer, corners, filled, translucent)) return;
         if (filled)
             FillConvexPolygon(renderer, corners);
 
@@ -428,6 +429,23 @@ public static class ShapeManager
             int next = (i + 1) % 4;
             _ = SDL.SDL_RenderDrawLine(renderer, corners[i].x, corners[i].y, corners[next].x, corners[next].y);
         }
+    }
+
+    // A second pass over the outline would darken pixels already filled.
+    private static bool DrawTranslucentPolygon(IntPtr renderer, (int x, int y)[] pts, bool filled, bool translucent)
+    {
+        if (!translucent) return false;
+        if (filled)
+            FillConvexPolygon(renderer, pts);
+        else
+        {
+            // A single closed polyline shares endpoints between adjacent edges.
+            int[] xy = new int[(pts.Length + 1) * 2];
+            for (int i = 0; i <= pts.Length; i++)
+                (xy[2 * i], xy[2 * i + 1]) = pts[i % pts.Length];
+            _ = SDL.SDL_RenderDrawLines(renderer, xy, pts.Length + 1);
+        }
+        return true;
     }
 
     // Fills a convex polygon with horizontal spans, one per pixel row.
@@ -465,49 +483,7 @@ public static class ShapeManager
         }
     }
     
-    // circle
-    private static void DrawCircle(IntPtr renderer, int cx, int cy, int radius, bool filled)
-    {
-        if (filled)
-        {
-            // Filled circle
-            for (int y = -radius; y <= radius; y++)
-            {
-                int x = (int)Math.Sqrt(radius * radius - y * y);
-                _ = SDL.SDL_RenderDrawLine(renderer, cx - x, cy + y, cx + x, cy + y);
-            }
-        }
-        else
-        {
-            // Circle outline using midpoint circle algorythm
-            int x = radius;
-            int y = 0;
-            int err = 0;
-            
-            while (x >= y)
-            {
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx + x, cy + y);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx + y, cy + x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx - y, cy + x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx - x, cy + y);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx - x, cy - y);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx - y, cy - x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx + y, cy - x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, cx + x, cy - y);
-                
-                y += 1;
-                err += 1 + 2 * y;
-                if (2 * (err - x) + 1 > 0)
-                {
-                    x -= 1;
-                    err += 1 - 2 * x;
-                }
-            }
-        }
-    }
-    
-    // Draw a rotated triangle
-    private static void DrawRotatedTriangle(IntPtr renderer, int cx, int cy, int w, int h, double angle, bool filled)
+    private static void DrawRotatedTriangle(IntPtr renderer, int cx, int cy, int w, int h, double angle, bool filled, bool translucent)
     {
         double rad = angle * Math.PI / 180.0;
         double cos = Math.Cos(rad);
@@ -528,6 +504,7 @@ public static class ShapeManager
             rotated[i] = (cx + (int)rx, cy + (int)ry);
         }
         
+        if (DrawTranslucentPolygon(renderer, rotated, filled, translucent)) return;
         if (filled)
             FillConvexPolygon(renderer, rotated);
 

@@ -253,6 +253,13 @@ public static class Graphics
         _ = SDL.SDL_SetRenderDrawColor(renderer, currentR, currentG, currentB, currentA);
         _ = SDL.SDL_RenderDrawPoint(renderer, x, y);
 
+        // For blended pixels POINT must read the actual renderer result.
+        if (currentA < 255)
+        {
+            if (currentA != 0) InvalidateCache();
+            return;
+        }
+
         // Write-through: keep the POINT cache valid instead of invalidating it,
         // so read-modify-write loops (POINT then PSET) never re-read the canvas.
         if (cacheValid && x >= 0 && x < screenWidth && y >= 0 && y < screenHeight)
@@ -270,8 +277,8 @@ public static class Graphics
         if (!initialized) return;
         if (x < 0 || x >= screenWidth || y < 0 || y >= screenHeight) return;
 
-        int fill = ResolveColorPacked(fillColor);
-        int border = ResolveColorPacked(borderColor);
+        int fill = fillColor & 0xFFFFFF;
+        int border = borderColor & 0xFFFFFF;
 
         RefreshCache();
         int target = pixelCache[y * screenWidth + x];
@@ -280,6 +287,10 @@ public static class Graphics
         if (target == border || target == fill) return;
 
         ApplyColor(fillColor);   // current color for the run draws
+
+        if (currentA == 0) return;
+        // Use the unblended fill as a visited marker during the scan only.
+        if (currentA < 255) InvalidateCache();
 
         // Scanline flood fill: each seed grows one horizontal run, then the
         // rows above/below get one seed per contiguous run of the target color.
@@ -315,9 +326,7 @@ public static class Graphics
         }
     }
 
-    // Fill one horizontal run with the current color and update the POINT
-    // cache write-through (like SetPixel): the cache stays valid, so no
-    // InvalidateCache() is needed here.
+    // Opaque runs update POINT directly. Translucent runs are read back after PAINT.
     private static void FillRun(int x1, int x2, int y, int fillPacked)
     {
         _ = SDL.SDL_SetRenderDrawColor(renderer, currentR, currentG, currentB, currentA);
@@ -359,6 +368,11 @@ public static class Graphics
         InvalidateCache();
         _ = SDL.SDL_SetRenderDrawColor(renderer, currentR, currentG, currentB, currentA);
         
+        RenderCircle(renderer, centerX, centerY, radius, filled);
+    }
+
+    internal static void RenderCircle(IntPtr renderer, int centerX, int centerY, int radius, bool filled)
+    {
         if (filled)
         {
             // filled circle
@@ -376,15 +390,10 @@ public static class Graphics
             
             while (x >= y)
             {
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX + x, centerY + y);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX + y, centerY + x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX - y, centerY + x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX - x, centerY + y);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX - x, centerY - y);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX - y, centerY - x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX + y, centerY - x);
-                _ = SDL.SDL_RenderDrawPoint(renderer, centerX + x, centerY - y);
-                
+                // On axes and diagonals, mirrored points coincide. Blend only once.
+                PlotMirrors(x, y);
+                if (x != y) PlotMirrors(y, x);
+
                 y += 1;
                 err += 1 + 2 * y;
                 if (2 * (err - x) + 1 > 0)
@@ -394,8 +403,16 @@ public static class Graphics
                 }
             }
         }
+
+        void PlotMirrors(int dx, int dy)
+        {
+            _ = SDL.SDL_RenderDrawPoint(renderer, centerX + dx, centerY + dy);
+            if (dx != 0) _ = SDL.SDL_RenderDrawPoint(renderer, centerX - dx, centerY + dy);
+            if (dy != 0) _ = SDL.SDL_RenderDrawPoint(renderer, centerX + dx, centerY - dy);
+            if (dx != 0 && dy != 0) _ = SDL.SDL_RenderDrawPoint(renderer, centerX - dx, centerY - dy);
+        }
     }
-    
+
     // Set draw color from RGB
     public static void SetColor(int r, int g, int b, int a = 255)
     {
@@ -415,13 +432,9 @@ public static class Graphics
     }
     
     // ========================================================================
-    // Color resolution — central place to translate a BazzBasic color int
-    // into actual (r, g, b) bytes. A color int is either:
-    //   * RGB packed by RGB() with bit 24 (0x01000000) set as a flag, or
-    //   * a palette index 0-15 (no flag bit; values outside 0-15 default to white).
-    // The flag bit is necessary because raw packed RGB and palette indices
-    // would otherwise collide (e.g. RGB(0,0,255) = 255 = palette index 255).
-    // ========================================================================
+    // Bit 32 is exact in a BASIC double and outside every legacy color.
+    // The low 32 bits of tagged values are ARGB, including alpha zero.
+    public const long OpacityFlag = 1L << 32;
 
     // Returns the (r, g, b) bytes for the 16-color EGA/VGA palette.
     // Index out of range defaults to white, matching SetColorFromIndex.
@@ -449,34 +462,19 @@ public static class Graphics
         };
     }
 
-    // Resolve any BazzBasic color int (RGB or palette) to (r, g, b) bytes.
-    public static (int r, int g, int b) ResolveColor(int color)
+    public static int ResolveArgb(long value)
     {
-        if ((color & 0x01000000) != 0)
-        {
-            int r = (color >> 16) & 0xFF;
-            int g = (color >> 8) & 0xFF;
-            int b = color & 0xFF;
-            return (r, g, b);
-        }
-        return GetPaletteRGB(color);
+        if ((value >> 32) == 1) return (int)value;
+        int color = (int)value;
+        // Legacy RGB() has bit 24 set, as do the opaque named constants.
+        if ((color & 0x01000000) != 0) return color | unchecked((int)0xFF000000);
+        var (r, g, b) = GetPaletteRGB(color);
+        return unchecked((int)0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
-    // Resolve and apply as the active renderer color in one call.
-    // Use this from drawing primitives (LINE, CIRCLE, PAINT, ...).
-    public static void ApplyColor(int color)
+    public static void ApplyColor(int argb)
     {
-        var (r, g, b) = ResolveColor(color);
-        SetColor(r, g, b);
-    }
-
-    // Return packed RGB (no flag bit) for any BazzBasic color int.
-    // Use this when handing the color off to APIs that expect raw packed RGB,
-    // such as shape storage or DRAWSTRING.
-    public static int ResolveColorPacked(int color)
-    {
-        var (r, g, b) = ResolveColor(color);
-        return (r << 16) | (g << 8) | b;
+        SetColor((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb, (byte)(argb >> 24));
     }
 
     // color from predefined default color index 0-15
@@ -549,6 +547,9 @@ public static class Graphics
         _ = SDL.SDL_SetTextureBlendMode(canvas, SDL.SDL_BlendMode.SDL_BLENDMODE_NONE);
         if (SDL.SDL_SetRenderTarget(renderer, canvas) != 0)
             throw new Exception($"Canvas could not be set as render target! SDL Error: {SDL.SDL_GetErrorString()}");
+
+        if (SDL.SDL_SetRenderDrawBlendMode(renderer, SDL.SDL_BlendMode.SDL_BLENDMODE_BLEND) != 0)
+            throw new Exception($"Could not enable drawing opacity: {SDL.SDL_GetErrorString()}");
 
         pixelCache = new int[screenWidth * screenHeight];
         cacheValid = false;
@@ -1346,14 +1347,12 @@ public static class Graphics
     // DRAWSTRING — render text via SDL2_ttf
     // ========================================================================
 
-    public static void DrawString(string text, int x, int y, int rgb)
+    public static void DrawString(string text, int x, int y, int argb)
     {
         if (!initialized) return;
-        byte r = (byte)((rgb >> 16) & 0xFF);
-        byte g = (byte)((rgb >> 8) & 0xFF);
-        byte b = (byte)(rgb & 0xFF);
         InvalidateCache();
-        FontManager.DrawString(renderer, text, x, y, r, g, b);
+        FontManager.DrawString(renderer, text, x, y, (byte)(argb >> 16), (byte)(argb >> 8),
+            (byte)argb, (byte)(argb >> 24));
     }
 
     // Copy saved 0xRRGGBB pixels back onto the (current) canvas

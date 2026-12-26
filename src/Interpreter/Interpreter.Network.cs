@@ -43,8 +43,13 @@ public partial class Interpreter
             : new CancellationTokenSource();
         try
         {
-            var response = _httpClient.SendAsync(request, cts.Token).GetAwaiter().GetResult();
-            return response.Content.ReadAsStringAsync(cts.Token).GetAwaiter().GetResult();
+            using var response = WaitForResult(_httpClient.SendAsync(request, cts.Token));
+            return WaitForResult(response.Content.ReadAsStringAsync(cts.Token));
+        }
+        catch (WindowClosedException)
+        {
+            cts.Cancel();
+            throw;
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -100,7 +105,7 @@ public partial class Interpreter
             _lastHttpError = "";
             return Value.FromString(SendWithTimeout(request, timeoutSeconds));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not WindowClosedException)
         {
             _lastHttpError = ex.Message;
             return Value.FromString("");
@@ -149,7 +154,7 @@ public partial class Interpreter
             _lastHttpError = "";
             return Value.FromString(SendWithTimeout(request, timeoutSeconds));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not WindowClosedException)
         {
             _lastHttpError = ex.Message;
             return Value.FromString("");

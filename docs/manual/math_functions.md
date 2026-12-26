@@ -1,5 +1,7 @@
 ## Math Functions
 
+See [Math constants](variables-and-constants.md?id=math-constants) and [Physics constants](variables-and-constants.md?id=physics-constants) in **Variables & Constants**.
+
 > Looking for modulo (remainder)? It's the `%` operator, not a function — see [Operators](operators.md#arithmetic-operators). `10 % 3` → `1`.
 
 ### ABS(n)
@@ -20,15 +22,6 @@ PRINT ATAN(-1.5)	' -0.982793723247329
 Returns the angle, in radians, between the positive x-axis and a vector to the point with the given (x, y) coordinates in the Cartesian plane.
 ```vb
 PRINT ATAN2(5, 10) ' 0.4636476090008061
-```
-
-### AU#
-Astronomical unit in metres: exactly 149597870700 (IAU 2012 definition). Like every built-in constant it cannot be changed: `AU# = 1` and `LET AU# = 1` are both errors.
-
-**Note:** if older code declares its own `AU#` with `LET`, remove that line.
-```vb
-PRINT AU#            ' Output: 149597870700
-PRINT AU# / 1000     ' Output: 149597870.7  (kilometres)
 ```
 
 ### BETWEEN(n, min, max)
@@ -113,12 +106,6 @@ IF dist$ < 50 THEN
 END IF
 ```
 
-### EULER#
-Returns the Euler's constant, *2.718281828459045*
-```vb
-PRINT EULER# ' Output: 2.718281828459045
-```
-
 ### EXP(n)
 Exponential (e^n).
 ```vb
@@ -132,37 +119,6 @@ Rounds down and returns the largest integer
 PRINT FLOOR(1.1)      ' Output: 1
 PRINT FLOOR(1.95)       ' Output: 1
 PRINT FLOOR(300)       ' Output: 300
-```
-
-### GRAV#
-Gravitational constant: 6.6743E-11 m^3 kg^-1 s^-2. Like every built-in constant it cannot be changed: `GRAV# = 1` and `LET GRAV# = 1` are both errors.
-```vb
-PRINT GRAV#                                ' Output: 6.6743E-11
-LET force$ = m1$ * m2$ * GRAV# / (r$ * r$) ' Newton's law of gravitation
-```
-
-### GRAV_E#
-Standard gravity on Earth (standard acceleration of free fall): 9.80665 m/s^2. Like every built-in constant it cannot be changed.
-```vb
-PRINT GRAV_E#                     ' Output: 9.80665
-LET fallen$ = GRAV_E# / 2 * t$ * t$ ' distance fallen in t$ seconds
-```
-
-### HPI#
-Returns half of π (pi/2) ≈ 1.5707963267948966. Equivalent to 90 degrees in radians.
-
-Useful in graphics and game programming where 90-degree angles are common.
-```vb
-PRINT HPI#                   ' Output: 1.5707963267948966
-PRINT DEG(HPI#)              ' Output: 90
-
-' Common angles in radians using built-in constants
-LET angle_0$ = 0            ' 0 degrees
-LET angle_45$ = QPI#         ' 45 degrees
-LET angle_90$ = HPI#         ' 90 degrees
-LET angle_180$ = PI#         ' 180 degrees
-LET angle_270$ = PI# + HPI#   ' 270 degrees
-LET angle_360$ = TAU#        ' 360 degrees
 ```
 
 ### INBETWEEN(n, min, max)
@@ -255,20 +211,6 @@ PRINT MOD(100, 20)	' Output: 0
 PRINT MOD(10, 0)    ' Output: 0 (division by zero gives 0)
 ```
 
-### PHI#
-Returns the golden ratio φ ≈ 1.618033988749895.
-```vb
-PRINT PHI#     ' Output: 1.618033988749895
-```
-
-### PI#
-Returns the mathematical constant π (pi) ≈ 3.141592653589793.
-```vb
-PRINT PI#                    ' Output: 3.141592653589793
-LET circumference$ = 2 * PI# * radius$
-LET area$ = PI# * radius$ * radius$
-```
-
 ### POW(n, n)
 Return a number raised to the power of another number
 ```vb
@@ -276,16 +218,6 @@ PRINT POW(3, 3)    	' Output: 27
 PRINT POW(2, 2)		' Output: 4
 ```
 BazzBasic has no `^` power operator: `2 ^ 8` stops the program before it starts with `Error: Line N: Unexpected character '^' - for powers use POW(a, b)`. See [Operators](operators.md).
-
-### QPI#
-Returns a quarter of π (pi/4) ≈ 0.7853981633974483. Equivalent to 45 degrees in radians.
-```vb
-PRINT QPI#                   ' Output: 0.7853981633974483
-PRINT DEG(QPI#)              ' Output: 45
-
-LET dx$ = COS(QPI#)          ' ~0.707
-LET dy$ = SIN(QPI#)          ' ~0.707
-```
 
 ### RAD(degrees)
 Converts degrees to radians.
@@ -349,23 +281,4 @@ Returns the tangent of the given angle
 PRINT TAN(0)      ' Output: 0
 PRINT TAN(5)      ' Output: -3.380515006246586
 PRINT TAN(9)      ' Output: -0.45231565944180985
-```
-
-### TAU#
-Returns τ (tau) = 2π ≈ 6.283185307179586. Equivalent to 360 degrees in radians (a full circle).
-```vb
-PRINT TAU#                   ' Output: 6.283185307179586
-
-' Full circle loop
-FOR angle$ = 0 TO 359
-    LET rad$ = (angle$ / 360) * TAU#
-    LET x$ = COS(rad$) * radius$
-    LET y$ = SIN(rad$) * radius$
-NEXT
-
-' All BazzBasic circle constants:
-' QPI#  = π/4  = 45°
-' HPI#  = π/2  = 90°
-' PI#   = π    = 180°
-' TAU#  = 2π   = 360°
 ```

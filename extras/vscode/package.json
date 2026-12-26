@@ -1,0 +1,48 @@
+{
+  "name": "bazzbasic",
+  "displayName": "BazzBasic",
+  "description": "Syntax highlighting and code snippets for BazzBasic source files.",
+  "version": "2.0.0",
+  "publisher": "EkBass",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EkBass/BazzBasic.git",
+    "directory": "extras/vscode"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "bazzbasic",
+        "aliases": [
+          "BazzBasic",
+          "bazzbasic"
+        ],
+        "extensions": [
+          ".bas"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "bazzbasic",
+        "scopeName": "source.bazzbasic",
+        "path": "./syntaxes/bazzbasic.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "bazzbasic",
+        "path": "./snippets.json"
+      }
+    ]
+  }
+}

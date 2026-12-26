@@ -135,6 +135,9 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 ---
 
 ## Math Functions
+
+See [Math constants](variables-and-constants.md?id=math-constants) and [Physics constants](variables-and-constants.md?id=physics-constants) in **Variables & Constants**.
+
 | Keyword | Description |
 |---------|-------------|
 | `ABS` | Absolute value |
@@ -147,14 +150,12 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `COS` | Cosine (radians) |
 | `DEG` | Radians to degrees |
 | `DISTANCE` | 2D or 3D Euclidean distance |
-| `EULER#` | Euler's number (e = 2.71828...) |
 | `EXP` | e raised to power |
 | `FASTCOS` | Fast cosine (degrees, lookup table) |
 | `FASTRAD` | Fast degrees-to-radians |
 | `FASTSIN` | Fast sine (degrees, lookup table) |
 | `FASTTRIG` | Enable/disable fast trig lookup tables |
 | `FLOOR` | Round down |
-| `HPI#` | π/2 (90°) |
 | `INBETWEEN` | TRUE only if strictly between bounds; unlike `BETWEEN`, equal to a bound is FALSE |
 | `INT` | Truncate toward zero |
 | `LERP` | Linear interpolation |
@@ -162,9 +163,7 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `MAX` | Higher of two values |
 | `MIN` | Lower of two values |
 | `MOD` | Remainder |
-| `PI#` | π (3.14159...) |
 | `POW` | Power |
-| `QPI#` | π/4 (45°) |
 | `RAD` | Degrees to radians |
 | `RND` | Random integer 0 to n-1 |
 | `ROUND` | Standard rounding |
@@ -172,7 +171,6 @@ Variables must end with `$`, constants with `#` — they cannot share names with
 | `SIN` | Sine (radians) |
 | `SQR` | Square root |
 | `TAN` | Tangent (radians) |
-| `TAU#` | 2π (360°) |
 
 The plain names without `#` (`PI`, `HPI`, `QPI`, `TAU`, `EULER`, `PHI`, `GRAV`, `GRAV_E`) still work and give the same values, but are deprecated since 1.9 — use the `#` forms (see the Built-in Constants table below).
 
@@ -271,57 +269,10 @@ Works in console and graphics mode. A pad that is not connected reads as
 ---
 
 ## Built-in Constants
-These are auto-initialized at startup — no `LET` required.
 
-| Constant | Value |
-|----------|-------|
-| `BBVER#` | BazzBasic version string (e.g. `"1.1d"`) |
-| `BBBUILD#` | Interpreter build time, `"dd-mm-yyyy hh:mm:ss"` |
-| `PRG_ROOT#` | Program base directory path (ends with a directory separator) |
-| `TRUE` | 1 |
-| `FALSE` | 0 |
-| `PI#` | 3.141592653589793 |
-| `HPI#` | 1.5707963267948966 (π/2) |
-| `QPI#` | 0.7853981633974483 (π/4) |
-| `TAU#` | 6.283185307179586 (2π) |
-| `EULER#` | 2.718281828459045 (e) |
-| `AU#` | 149597870700 (astronomical unit in metres, exact — IAU 2012) |
-| `PHI#` | 1.618033988749895 (golden ratio) |
-| `GRAV#` | 6.6743E-11 (gravitational constant, m^3 kg^-1 s^-2) |
-| `GRAV_E#` | 9.80665 (standard gravity on Earth, m/s^2) |
-| `BLACK#` | 0xFF000000 (0, 0, 0) |
-| `WHITE#` | 0xFFFFFFFF (255, 255, 255) |
-| `RED#` | 0xFFFF0000 (255, 0, 0) |
-| `GREEN#` | 0xFF00FF00 (0, 255, 0) |
-| `BLUE#` | 0xFF0000FF (0, 0, 255) |
-| `YELLOW#` | 0xFFFFFF00 (255, 255, 0) |
-| `CYAN#` | 0xFF00FFFF (0, 255, 255) |
-| `MAGENTA#` | 0xFFFF00FF (255, 0, 255) |
-| `GRAY#` | 0xFF808080 (128, 128, 128) |
-| `ORANGE#` | 0xFFFFA500 (255, 165, 0) |
-| `TRANSPARENT#` | 4294967296 in 2.0, equivalent to `RGB(0, 0, 0, 0)` |
+See [Built-in Constants](variables-and-constants.md?id=built-in-constants) for the complete list and examples.
 
-### Keyboard constants
-`KEY_UP#` `KEY_DOWN#` `KEY_LEFT#` `KEY_RIGHT#`  
-`KEY_ESC#` `KEY_ENTER#` `KEY_SPACE#` `KEY_TAB#` `KEY_BACKSPACE#`  
-`KEY_INSERT#` `KEY_DELETE#` `KEY_HOME#` `KEY_END#` `KEY_PGUP#` `KEY_PGDN#`  
-`KEY_F1#` … `KEY_F12#`  
-`KEY_A#` … `KEY_Z#`  
-`KEY_0#` … `KEY_9#`  
-`KEY_NUMPAD0#` … `KEY_NUMPAD9#` `KEY_NUMPAD_PLUS#` `KEY_NUMPAD_MINUS#` `KEY_NUMPAD_MUL#` `KEY_NUMPAD_DIV#` `KEY_NUMPAD_DOT#`  
-`KEY_LSHIFT#` `KEY_RSHIFT#` `KEY_LCTRL#` `KEY_RCTRL#` `KEY_LALT#` `KEY_RALT#` `KEY_LWIN#` `KEY_RWIN#`  
-`KEY_COMMA#` `KEY_DOT#` `KEY_MINUS#` `KEY_EQUALS#` `KEY_SLASH#` `KEY_BACKSLASH#` `KEY_GRAVE#` `KEY_LBRACKET#` `KEY_RBRACKET#` `KEY_SEP#`
-
-### Gamepad constants
-
-Buttons (use with `PADBUTTON(pad, PAD_A#)`):  
-`PAD_A#` `PAD_B#` `PAD_X#` `PAD_Y#` `PAD_BACK#` `PAD_GUIDE#` `PAD_START#`  
-`PAD_LSTICK#` `PAD_RSTICK#` `PAD_LB#` `PAD_RB#` `PAD_UP#` `PAD_DOWN#` `PAD_LEFT#` `PAD_RIGHT#` `PAD_MISC#` `PAD_TOUCHPAD#`  
-
-Axes (use with `PADAXIS(pad, PAD_LX#)`):  
-`PAD_LX#` `PAD_LY#` `PAD_RX#` `PAD_RY#` `PAD_LT#` `PAD_RT#`
-
-Button labels follow the Xbox layout; on PlayStation: A=Cross, B=Circle, X=Square, Y=Triangle.
+[Math constants](variables-and-constants.md?id=math-constants) · [Physics constants](variables-and-constants.md?id=physics-constants) · [System constants](variables-and-constants.md?id=system-constants) · [Color constants](variables-and-constants.md?id=color-constants) · [Keyboard constants](variables-and-constants.md?id=keyboard-constants) · [Gamepad constants](variables-and-constants.md?id=gamepad-constants)
 
 ---
 

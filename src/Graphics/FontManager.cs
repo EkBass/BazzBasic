@@ -64,14 +64,14 @@ public static class FontManager
 
     // Draw text at (x, y) using the current font and given RGB color.
     // renderer: SDL2 renderer handle from Graphics.Renderer
-    public static void DrawString(IntPtr renderer, string text, int x, int y, byte r, byte g, byte b)
+    public static void DrawString(IntPtr renderer, string text, int x, int y, byte r, byte g, byte b, byte alpha)
     {
         if (!_ttfInitialized || _currentFont == IntPtr.Zero)
             throw new InvalidOperationException("No font loaded. Call LOADFONT or SCREEN first.");
 
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || alpha == 0) return;
 
-        var color = new SDL_ttf.SDL_Color { r = r, g = g, b = b, a = 255 };
+        var color = new SDL_ttf.SDL_Color { r = r, g = g, b = b, a = alpha };
 
         // Render text to surface
         IntPtr surface = SDL_ttf.TTF_RenderUTF8_Blended(_currentFont, text, color);

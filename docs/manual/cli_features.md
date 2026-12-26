@@ -9,6 +9,7 @@ These options are for the interpreter, `bazzbasic.exe`.
 | `bazzbasic.exe` | Opens the IDE (`BazzBasic-IDE.exe` in the same folder). If the IDE is not there, shows the usage below. |
 | `bazzbasic.exe file.bas [args...]` | Runs a program. Extra arguments are passed to the program. |
 | `bazzbasic.exe -exe file.bas` | Creates a standalone executable. See [Creating EXE](packaging.md). |
+| `bazzbasic.exe -extract program.exe` | Recovers [packaged source](packaging.md) into a new `program_extracted/` folder without running the program. Console only since 2.0. |
 | `bazzbasic.exe -lib file.bas` | Creates a library (`.bb`). See [Creating Libraries](libraries.md). |
 | `bazzbasic.exe -v` | Shows the version. |
 | `bazzbasic.exe -guide` | Shows a link to the Beginner's Guide. |

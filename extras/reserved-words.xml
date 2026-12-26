@@ -2,8 +2,8 @@
 <root>
 	<metadata>
 		<description>list of all reserved keywords</description>
-		<bazzbasic-version>1.6</bazzbasic-version>
-		<date>07.11.2026</date>
+		<bazzbasic-version>2.0</bazzbasic-version>
+		<date>21.12.2026</date>
 		<author>krisu.virtanen@gmail.com</author>
 	</metadata>
 	<cli>
@@ -20,13 +20,14 @@
 		b, bf, circle, drawshape, hideshape, line, loadimage, loadshape, moveshape, paint, point, pset, rgb, removeshape, rotateshape, scaleshape, screen, screenlock, savescreen, showshape, vsync, fullscreen, loadsheet, loadfont, drawstring
 	</graphics>
 	<network>
-		httpget, httppost, httperror, startlisten, getrequest, sendresponse, stoplisten
+		httpget, httppost, httperror, startlisten, getrequest, sendresponse, stoplisten, openpipe, readpipe, closepipe
 	</network>
 	<json>
 		asjson, asarray, loadjson, savejson
 	</json>
 	<xml_related>
 		asxml, loadxml, savexml
+	</xml_related>
 	<sound>
 		loadsound, soundonce, soundoncewait, soundrepeat, soundstop, soundstopall
 	</sound>

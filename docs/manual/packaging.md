@@ -12,6 +12,22 @@ bazzbasic.exe -exe yourprogram.bas
 
 This creates *yourprogram.exe* in the same folder as the .bas file. In the IDE, use **Run → Compile as Exe**.
 
+### Recovering source from an executable
+
+In BazzBasic 2.0, use the console to recover the BASIC source stored in a packaged executable.
+
+```
+BazzBasic.exe -extract Zhase.exe
+```
+
+BazzBasic reads `Zhase.exe` without running it. It creates `Zhase_extracted` beside the executable and writes the main program to `Zhase_extracted/Zhase.bas`. Both names come from the current executable name. If the destination already exists, extraction stops without overwriting it. The exit code is 0 on success and 1 on error.
+
+- BazzBasic restores embedded `INCLUDE` files and resolves each nested path relative to the file containing that directive. Absolute paths, paths outside the output folder and conflicting file names cause an error.
+- Supply external `.bb` libraries and assets separately. The executable does not contain them.
+- Keep your original files. Packaging can change line endings and trims trailing whitespace from included files, including the final newline. Extraction rebuilds `INCLUDE` lines, so their formatting can change. A repeated `INCLUDE` may come back as a comment and no longer trigger a warning.
+
+Extraction supports V2 packages and older packages. For the older format, BazzBasic uses the last source marker in the final 1 MiB of the executable.
+
 ### Size
 
 A packaged program contains `BazzBasic.exe` plus the merged UTF-8 source and a small footer. With the Windows x64 interpreter from the 2.0 development build, a short program produces an executable of about **17 MB**. Larger programs grow with the amount of source code included. External DLLs and assets are separate.

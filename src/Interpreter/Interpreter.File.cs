@@ -198,7 +198,16 @@ public partial class Interpreter
 
         Require(TokenType.TOK_RPAREN, "Expected ')' after SHELL arguments");
 
-        string result = _fileManager.ExecuteShellCommand(command, timeout);
-        return Value.FromString(result);
+        if (_hasError) return Value.Empty;
+        using var cancel = new CancellationTokenSource();
+        var operation = _fileManager.ExecuteShellCommandAsync(command, timeout, cancel.Token);
+        try { return Value.FromString(WaitForResult(operation)); }
+        catch (WindowClosedException)
+        {
+            cancel.Cancel();
+            // The async cleanup terminates the job before the interpreter exits.
+            operation.GetAwaiter().GetResult();
+            throw;
+        }
     }
 }

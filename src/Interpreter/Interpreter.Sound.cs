@@ -96,8 +96,8 @@ public partial class Interpreter
         Require(TokenType.TOK_RPAREN, "Expected ')' after sound ID");
         if (_hasError) return;
         
-        try { GetSoundManager().PlayOnceWait(soundId); }
-        catch (Exception ex) { Error($"SOUNDONCEWAIT: {ex.Message}"); }
+        try { GetSoundManager().PlayOnceWait(soundId, WaitForDelay); }
+        catch (Exception ex) when (ex is not WindowClosedException) { Error($"SOUNDONCEWAIT: {ex.Message}"); }
     }
 
     // ========================================================================
